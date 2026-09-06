@@ -20,9 +20,11 @@ interface LaunchSectionProps {
  */
 export function LaunchSection({ title, launches }: LaunchSectionProps) {
   const selectLaunch = useLaunchStore((state) => state.selectLaunch);
-  const pads = useLaunchStore((state) => state.pads);
-  const rockets = useLaunchStore((state) => state.rockets);
-  const agencies = useLaunchStore((state) => state.agencies);
+  // Indexes rather than the arrays: resolving these with `find` inside the
+  // card loop below was three linear scans per row, on every render.
+  const padById = useLaunchStore((state) => state.padById);
+  const rocketById = useLaunchStore((state) => state.rocketById);
+  const agencyById = useLaunchStore((state) => state.agencyById);
 
   const { visibleItems, canLoadMore, loadMore } = usePaginatedList(
     launches,
@@ -45,9 +47,13 @@ export function LaunchSection({ title, launches }: LaunchSectionProps) {
           <LaunchCard
             key={launch.id}
             launch={launch}
-            pad={pads.find((p) => p.id === launch.pad_id)}
-            rocket={rockets.find((r) => r.id === launch.rocket_id)}
-            agency={agencies.find((a) => a.id === launch.agency_id)}
+            pad={launch.pad_id ? padById.get(launch.pad_id) : undefined}
+            rocket={
+              launch.rocket_id ? rocketById.get(launch.rocket_id) : undefined
+            }
+            agency={
+              launch.agency_id ? agencyById.get(launch.agency_id) : undefined
+            }
             onClick={() => selectLaunch(launch)}
           />
         ))}

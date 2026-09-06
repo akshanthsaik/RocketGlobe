@@ -1,30 +1,32 @@
 // src/components/Globe/PadInsetView.tsx
 import type { Launch, Pad } from "../../lib/api";
+import type { YearBucket } from "../../store/launchStore";
 import { formatCoordinates, getCountryLabel } from "../../lib/utils";
+import { YearHistogram } from "../common/YearHistogram";
 import { tierFor } from "./padTiers";
 import "./PadInsetView.css";
 
 interface PadInsetViewProps {
   pad?: Pad | null;
   launch?: Launch | null;
+  /** This pad's launches per year, gap years included. Empty is fine. */
+  history?: YearBucket[];
 }
 
 /**
- * Close-up card for the selected launch's pad.
+ * Close-up card for a pad: where it is, how busy it has been, and what is
+ * flying from it. A flat panel rather than a second WebGL context.
  *
- * This was a second live Cesium viewer, which put the app at the practical
- * limit of two WebGL contexts and spent a full 3D scene on a fixed, 800m-high
- * shot that never moved. It is now a schematic: the same information — where
- * this is and what is flying from it — drawn as a panel.
- *
- * The marker reuses the same activity-tier ramp as the globe markers and the
- * Legend (padTiers.ts), rather than a fixed dot — a quiet pad and a busy pad
- * should not look identical here when they don't anywhere else on the globe.
+ * The chart is that pad's launches per year, drawn with the same
+ * `YearHistogram` as the Timeline scrubber. Its bars take the pad's colour from
+ * the activity ramp in `padTiers.ts`, so a quiet pad and a busy pad look
+ * different here as they do on the globe.
  */
-export function PadInsetView({ pad, launch }: PadInsetViewProps) {
+export function PadInsetView({ pad, launch, history }: PadInsetViewProps) {
   if (!pad) return null;
 
   const tier = tierFor(pad.total_launch_count);
+  const bars = history ?? [];
 
   return (
     <div className="pad-inset-view">
@@ -38,23 +40,19 @@ export function PadInsetView({ pad, launch }: PadInsetViewProps) {
         </div>
       </div>
 
-      <div className="inset-plot" aria-hidden="true">
-        <div className="inset-plot-frame" />
-        <div className="inset-plot-crosshair-h" />
-        <div className="inset-plot-crosshair-v" />
-        <div
-          className="inset-plot-marker"
-          style={{
-            width: `${tier.size}px`,
-            height: `${tier.size}px`,
-            marginLeft: `${-tier.size / 2}px`,
-            marginTop: `${-tier.size / 2}px`,
-            background: tier.fill ?? "transparent",
-            borderColor: tier.fill ?? "var(--color-neutral-700)",
-            boxShadow: tier.fill ? `0 0 0 6px ${tier.fill}38` : "none",
-          }}
-        />
-      </div>
+      {bars.length > 0 && (
+        <div className="inset-history">
+          <YearHistogram
+            className="inset-history-bars"
+            buckets={bars}
+            fillFor={() => tier.fill ?? "var(--color-neutral-700)"}
+          />
+          <div className="inset-history-axis">
+            <span>{bars[0].year}</span>
+            <span>{bars[bars.length - 1].year}</span>
+          </div>
+        </div>
+      )}
 
       <div className="inset-activity">
         {pad.total_launch_count.toLocaleString()}{" "}

@@ -27,6 +27,9 @@ async def get_rockets(
     if is_active is not None:
         query = query.filter(Rocket.is_active == is_active)
 
+    # See pads.py: paging needs a total ordering to be stable.
+    query = query.order_by(Rocket.id)
+
     rockets = query.offset(skip).limit(limit).all()
     return rockets
 

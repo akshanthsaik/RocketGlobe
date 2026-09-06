@@ -9,7 +9,7 @@ RocketGlobe is a Tauri desktop application that renders global launch activity o
 ```mermaid
 flowchart LR
   subgraph Desktop["Tauri Desktop App"]
-    UI["React 19 + Vite 7\nCesium/Resium + Zustand"]
+    UI["React 19 + Vite 7\nCesiumJS + Zustand"]
     Rust["Tauri (Rust)"]
   end
 
@@ -82,12 +82,12 @@ flowchart TB
 
 **Frontend**
 
-- React 19 + Vite 7 + TypeScript, Cesium/Resium for the globe, Zustand for state.
+- React 19 + Vite 7 + TypeScript, CesiumJS for the globe, Zustand for state.
 - API base URL is `VITE_API_BASE_URL` and defaults to `http://127.0.0.1:8000/api`.
 - Initial data bootstrap retries API reads (up to 8 attempts) to tolerate backend startup lag.
 - Dev server runs on `http://localhost:1420` in Tauri dev mode.
 - Shared cross-component logic (pagination, per-entity launch counts/splits, debounced search, overlay positioning) lives in `src/hooks/`.
-- ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest (`vitest.config.ts`) for unit tests, covering the store, the shared hooks, and extracted pure-logic modules (`padTiers.test.ts`, `syncStages.test.ts`, `lib/utils.test.ts`).
+- ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest (`vitest.config.ts`) for unit tests, covering the store, the shared hooks, and extracted pure-logic modules (`padTiers.test.ts`, `syncStages.test.ts`, `lib/utils.test.ts`, and the globe's Cesium-free logic: `cameraIntent.test.ts`, `hoverTarget.test.ts`, `countryBorders.test.ts`, `markerStyle.test.ts`).
 
 **Backend**
 
@@ -103,7 +103,7 @@ flowchart TB
 
 - SQLite, stored as a single file (`DATABASE_URL=sqlite:///./rocketglobe.db` by default in dev). In packaged release builds it lives under the app's local data directory so each user's synced data persists across app updates.
 - Migrations exist under `backend/alembic/versions`. Alembic runs with `render_as_batch=True` on SQLite so future column changes go through the temp-table-rebuild path SQLite requires.
-- `seed_if_missing()` (`backend/app/database.py`) runs at backend startup and at the top of `alembic/env.py`: if the `DATABASE_URL` sqlite file doesn't exist yet, it's copied from the committed offline snapshot (`backend/seed_data/rocketglobe_seed.db`) instead of starting from an empty schema, and never touches a file that already exists. Runs in both dev and packaged builds, so a fresh install has real data without a live first sync (LL2's anonymous tier is ~15 requests/hour). The seed path (`_SEED_DB_PATH`) resolves against the process's working directory rather than `__file__`, since `__file__` is useless inside a frozen PyInstaller exe.
+- `seed_if_missing()` (`backend/app/database.py`) runs at backend startup and at the top of `alembic/env.py`: if the `DATABASE_URL` sqlite file doesn't exist yet, it's copied from the committed offline snapshot (`backend/seed_data/rocketglobe_seed.db`) rather than starting from an empty schema; a file that already exists is never touched. It runs in both dev and packaged builds, so a fresh install has real data without a live first sync (LL2's anonymous tier is ~15 requests/hour). The seed path (`_SEED_DB_PATH`) must resolve against the process's working directory, not `__file__`, which is meaningless inside a frozen PyInstaller exe.
 - `pads.latitude`/`pads.longitude` are plain floats; there is no PostGIS/geospatial extension in use.
 
 ## Data Model (Backend)
@@ -181,7 +181,7 @@ Use trailing slashes on collection routes to avoid `307 Temporary Redirect` resp
 
 The LL2 client enforces minimum spacing between requests, exponential backoff with jitter, and honors `Retry-After` and `X-RateLimit-Reset` headers when available. Sync logic is incremental by resource and uses `updated__gte` where supported.
 
-Current sync behavior:
+Sync behavior:
 
 - A DB-level lock (`sync_state`) prevents concurrent full syncs.
 - Progress and lifecycle are tracked per run in `sync_runs` (`queued`, `running`, `success`, `partial`, `failed`, `blocked`).
@@ -204,7 +204,7 @@ Run status values (`sync_runs.status`):
 
 **Seed snapshot (`backend/tools/build_seed_snapshot.py`)**
 
-LL2's anonymous tier (~15 requests/hour) can't sustain a fresh install's first full-history sync (confirmed with The Space Devs: crawling once and caching a snapshot is the expected pattern). This separate, deliberately patient tool builds that snapshot (run by hand, unattended, for as long as a full crawl takes):
+LL2's anonymous tier (~15 requests/hour) can't sustain a fresh install's first full-history sync, so the app ships a snapshot crawled once and cached — the pattern The Space Devs expect. This tool builds that snapshot; run it by hand and unattended, for as long as a full crawl takes:
 
 ```bash
 cd backend
@@ -347,7 +347,7 @@ bun run tauri dev
 
 ## Packaging Notes
 
-Current Tauri bundle resources are configured in `src-tauri/tauri.conf.json` (object form, so a resource can be pulled in from outside `src-tauri/`):
+Tauri bundle resources are configured in `src-tauri/tauri.conf.json` (object form, so a resource can be pulled in from outside `src-tauri/`):
 
 - `resources/backend/run_backend.exe`: the PyInstaller-frozen backend, built by `backend/tools/build_backend_exe.ps1`.
 - `../backend/seed_data/rocketglobe_seed.db` → `resources/backend/seed_data/rocketglobe_seed.db`: the offline snapshot `seed_if_missing()` copies into place on a fresh install.
@@ -357,17 +357,18 @@ Important behavior:
 - Debug build: Tauri starts backend via `backend/venv` Python + `uvicorn`. `DATABASE_URL` comes from `backend/.env`, defaulting to `sqlite:///./rocketglobe.db`.
 - Release build: Tauri starts bundled `run_backend.exe` with `DATABASE_URL` pointed at `<app_local_data_dir>/rocketglobe.db` (`resolve_release_database_url` in `lib.rs`), so each user's data persists across updates. `resolve_backend_dir()` resolves `resources/backend` under `BaseDirectory::Resource` in release; it must match the resource paths above exactly, or the app panics on launch with "Bundled backend executable not found".
 - `src-tauri/resources/` is gitignored, so those artifacts must exist locally before `tauri build`: `bun run release:windows` builds them (see Windows Release below); a bare `bun run tauri build` does not.
-- `tauri-plugin-single-instance` is registered first in the builder chain (`lib.rs`); without it, a second launch during cold PyInstaller extraction spawns a second app + backend racing for port 8000, and the loser's failed bind looks like a real crash. A second launch now just focuses the existing window.
+- `tauri-plugin-single-instance` must be registered first in the builder chain (`lib.rs`). It makes a second launch focus the existing window; without it, a second launch during cold PyInstaller extraction spawns a second app + backend racing for port 8000.
 
 ### CORS and CSP for the packaged webview
 
-- **CORS** (`CORSMiddleware.allow_origins` in `backend/app/main.py`) must include `http://tauri.localhost`, the real packaged Tauri v2 origin on Windows, not the old v1 scheme `tauri://localhost`.
-- **CSP** (`app.security.csp` in `src-tauri/tauri.conf.json`) needs `'wasm-unsafe-eval'` and `blob:` in `script-src` (not just `worker-src`) for Cesium's workers.
-- Debug either in a packaged build via WebView2 remote debugging: launch the installed exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then attach to `http://127.0.0.1:9222/json` for CDP targets.
+Neither of these is exercised by `tauri dev`; both apply only to a packaged build.
+
+- **CORS** (`CORSMiddleware.allow_origins` in `backend/app/main.py`) must include `http://tauri.localhost`, the packaged Tauri v2 origin on Windows (not `tauri://localhost`). Miss it and requests from the packaged UI log a real `200` in the backend while the browser withholds the response from JS.
+- **CSP** (`app.security.csp` in `src-tauri/tauri.conf.json`) needs `'wasm-unsafe-eval'` and `blob:` in `script-src`, not just `worker-src`, for Cesium's geometry workers: they spawn under `worker-src`, but each then loads its code via `importScripts()` on a `blob:` URL, which `script-src` governs. With only `worker-src` granted, markers render and the globe's country outlines do not.
+- **`'unsafe-eval'` is not granted**, which depends on a build step. `Cesium.js` bundles Knockout 3.5.1, whose first statement is `var t = this || (0, eval)("this")`; under the release CSP that throws `EvalError` at the top of the file, leaving `window.Cesium` undefined and the window entirely blank. `scripts/patch-cesium-eval.mjs` rewrites that expression to `globalThis` (identical semantics) after `vite build` and is wired into the `build` script, so `tauri build` gets it too. It fails the build if the expression is missing or if Cesium's `new Function(` count changes, so a Cesium upgrade surfaces as a build error rather than a blank app. The surviving `new Function(` sites are unreachable here: two are embind glue for the draco/basis decoders (no models or 3D Tiles are loaded), one is Knockout's `JSON.parse` fallback, and one is Knockout's binding parser, which runs only for Cesium widgets carrying `data-bind` — every such widget is disabled in `Globe.tsx`'s `Viewer` options. Enabling one of those widgets, or loading a glTF model or tileset, requires restoring `'unsafe-eval'`.
+- Debug either one in a packaged build via WebView2 remote debugging: launch the installed exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then attach to `http://127.0.0.1:9222/json` for CDP targets.
 
 ## Windows Release
-
-This path keeps the current architecture: Tauri desktop app + local backend process.
 
 ```powershell
 bun run release:windows

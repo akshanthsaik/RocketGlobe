@@ -27,6 +27,9 @@ async def get_agencies(
     if type:
         query = query.filter(Agency.type == type)
 
+    # See pads.py: paging needs a total ordering to be stable.
+    query = query.order_by(Agency.id)
+
     agencies = query.offset(skip).limit(limit).all()
     return agencies
 

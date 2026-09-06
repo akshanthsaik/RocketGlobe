@@ -46,6 +46,107 @@ export const SCHEDULE_WINDOWS: { value: ScheduleWindow; label: string }[] = [
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 
+/**
+ * Page sizes for the initial load. The static collections cap out at 1,000
+ * server-side, launches at 10,000; both are page sizes here rather than
+ * ceilings, so neither is a limit the dataset can outgrow.
+ */
+const STATIC_PAGE_SIZE = 1000;
+const LAUNCH_PAGE_SIZE = 2000;
+const MAX_FETCH_ATTEMPTS = 8;
+const RETRY_DELAY_MS = 1000;
+
+/**
+ * Transient failures worth retrying. The backend is a locally spawned process
+ * and the window can be up before it is listening, which is what the retry is
+ * for. An HTTP 4xx is deliberately not retried: it is a real answer, and
+ * retrying it eight times only delays showing the user the error.
+ */
+const isRetriableFetchError = (error: unknown): boolean => {
+  const message = (error as Error)?.message?.toLowerCase() || "";
+  return (
+    message.includes("failed to fetch") ||
+    message.includes("networkerror") ||
+    message.includes("econnrefused") ||
+    message.includes("api error 502") ||
+    message.includes("api error 503")
+  );
+};
+
+const withRetry = async <T>(operation: () => Promise<T>): Promise<T> => {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= MAX_FETCH_ATTEMPTS; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (!isRetriableFetchError(error) || attempt === MAX_FETCH_ATTEMPTS) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+
+  throw lastError;
+};
+
+/**
+ * Read a collection endpoint to exhaustion, reporting progress per page.
+ *
+ * Each list was previously fetched in one request with a hard-coded `limit`
+ * (10,000 for launches). That is not a page size, it is a silent cap: on
+ * reaching it the app would start dropping rows with no error anywhere, and
+ * the shipped seed snapshot already holds close to 8,000 launches. Paging
+ * until a short page arrives has no ceiling to grow into.
+ *
+ * This is only safe because every collection endpoint sorts by a total
+ * ordering — see the ORDER BY comments in `backend/app/api/` — since
+ * OFFSET/LIMIT over a non-unique sort can repeat one row across pages and skip
+ * another.
+ */
+const fetchAllPages = async <T>(
+  fetchPage: (skip: number, limit: number) => Promise<T[]>,
+  pageSize: number,
+  onPage?: (soFar: T[]) => void,
+): Promise<T[]> => {
+  const all: T[] = [];
+
+  for (let skip = 0; ; skip += pageSize) {
+    const page = await withRetry(() => fetchPage(skip, pageSize));
+    if (page.length > 0) {
+      all.push(...page);
+      onPage?.(all);
+    }
+    if (page.length < pageSize) break;
+  }
+
+  return all;
+};
+
+const indexById = <T extends { id: number }>(items: T[]): Map<number, T> =>
+  new Map(items.map((item) => [item.id, item]));
+
+/**
+ * The span the timeline scrubs: earliest launch to now.
+ *
+ * Only the minimum is needed, so this is one pass rather than the full sort it
+ * replaces — which mattered once launches arrive in pages, since the sort ran
+ * again for every page.
+ */
+const computeTimelineRange = (launches: Launch[]): [Date, Date] | null => {
+  let earliest = Number.POSITIVE_INFINITY;
+
+  for (const launch of launches) {
+    if (!launch.net) continue;
+    const time = new Date(launch.net).getTime();
+    if (Number.isNaN(time)) continue;
+    if (time < earliest) earliest = time;
+  }
+
+  return Number.isFinite(earliest) ? [new Date(earliest), new Date()] : null;
+};
+
 export const matchesScheduleWindow = (
   launch: Launch,
   window: ScheduleWindow,
@@ -80,6 +181,21 @@ interface LaunchStoreState {
   pads: Pad[];
   agencies: Agency[];
   rockets: Rocket[];
+
+  /**
+   * Id indexes over the three static collections, built once per load rather
+   * than per component.
+   *
+   * Every launch row in the sidebar resolves its pad, rocket and agency by id,
+   * and those lookups were `Array.prototype.find` calls made inside the render
+   * loop — a linear scan over 532 rockets and 350 agencies for each of the
+   * hundreds of rows on screen, repeated on every render. The arrays only ever
+   * change in `fetchAllData`, which is also the only place these are rebuilt,
+   * so the two cannot drift apart.
+   */
+  padById: Map<number, Pad>;
+  agencyById: Map<number, Agency>;
+  rocketById: Map<number, Rocket>;
 
   // UI State
   globeMode: GlobeMode;
@@ -130,11 +246,10 @@ interface LaunchStoreState {
   toggleSidebar: () => void;
   setLaunchTab: (tab: LaunchTab) => void;
 
-  // Selection
+  // Selection. Pads, rockets and agencies are selected through the
+  // `navigateTo*` actions below, not through a `select*` counterpart to this
+  // one — see the note there.
   selectLaunch: (launch: Launch | null) => void;
-  selectPad: (pad: Pad | null) => void;
-  selectAgency: (agency: Agency | null) => void;
-  selectRocket: (rocket: Rocket | null) => void;
 
   // Timeline
   setTimelineDate: (date: Date | null) => void;
@@ -406,7 +521,7 @@ const firstViewForMode = (globeMode: GlobeMode): ViewType => {
   return "launch-list";
 };
 
-interface YearBucket {
+export interface YearBucket {
   year: number;
   count: number;
 }
@@ -441,6 +556,10 @@ export const getLaunchYearHistogram = (launches: Launch[]): YearBucket[] => {
   return buckets;
 };
 
+/** Tallest year in a set of buckets, or 0 for an empty set. */
+export const peakLaunchYearCount = (buckets: YearBucket[]): number =>
+  buckets.reduce((max, bucket) => Math.max(max, bucket.count), 0);
+
 export const getTimelineLaunches = (launches: Launch[]): Launch[] =>
   launches
     .filter((l) => l.net)
@@ -467,6 +586,9 @@ export const useLaunchStore = create<LaunchStoreState>((set, get) => ({
   pads: [],
   agencies: [],
   rockets: [],
+  padById: new Map(),
+  agencyById: new Map(),
+  rocketById: new Map(),
   globeMode: "launches",
   sidebarViewStack: [{ type: "launch-list" }],
   sidebarOpen: true,
@@ -507,65 +629,50 @@ export const useLaunchStore = create<LaunchStoreState>((set, get) => ({
       set({ isLoading: true, error: null });
 
       try {
-        const maxAttempts = 8;
-        const retryDelayMs = 1000;
-        let lastError: unknown = null;
-        let launches: Launch[] = [];
-        let pads: Pad[] = [];
-        let agencies: Agency[] = [];
-        let rockets: Rocket[] = [];
-
-        for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-          try {
-            [launches, pads, agencies, rockets] = await Promise.all([
-              api.getLaunches({ limit: 10000 }),
-              api.getPads({ limit: 1000 }),
-              api.getAgencies({ limit: 1000 }),
-              api.getRockets({ limit: 1000 }),
-            ]);
-            lastError = null;
-            break;
-          } catch (error) {
-            lastError = error;
-            const message = (error as Error)?.message?.toLowerCase() || "";
-            const retriable =
-              message.includes("failed to fetch") ||
-              message.includes("networkerror") ||
-              message.includes("econnrefused") ||
-              message.includes("api error 502") ||
-              message.includes("api error 503");
-
-            if (!retriable || attempt === maxAttempts) {
-              break;
-            }
-            await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-          }
-        }
-
-        if (lastError) {
-          throw lastError;
-        }
-
-        const sortedLaunches = launches
-          .filter((l) => l.net)
-          .sort(
-            (a, b) => new Date(a.net!).getTime() - new Date(b.net!).getTime(),
-          );
-
-        const timelineRange: [Date, Date] | null =
-          sortedLaunches.length > 0
-            ? [new Date(sortedLaunches[0].net!), new Date()]
-            : null;
+        // Pads, agencies and rockets come first: about 1,100 rows between
+        // them, and every launch resolves its foreign keys against them, so
+        // the globe has its markers before the launch history starts arriving.
+        const [pads, agencies, rockets] = await Promise.all([
+          fetchAllPages(
+            (skip, limit) => api.getPads({ skip, limit }),
+            STATIC_PAGE_SIZE,
+          ),
+          fetchAllPages(
+            (skip, limit) => api.getAgencies({ skip, limit }),
+            STATIC_PAGE_SIZE,
+          ),
+          fetchAllPages(
+            (skip, limit) => api.getRockets({ skip, limit }),
+            STATIC_PAGE_SIZE,
+          ),
+        ]);
 
         set({
-          launches,
           pads,
           agencies,
           rockets,
-          timelineRange,
-          isLoading: false,
-          lastRefresh: new Date(),
+          padById: indexById(pads),
+          agencyById: indexById(agencies),
+          rocketById: indexById(rockets),
         });
+
+        // Launches then stream in. The first page is already enough for a
+        // usable globe and list, so loading ends there and the remainder fills
+        // in behind it, rather than holding the entire UI on one ~8,000-row
+        // response that has to parse before anything can render.
+        await fetchAllPages(
+          (skip, limit) => api.getLaunches({ skip, limit }),
+          LAUNCH_PAGE_SIZE,
+          (soFar) => {
+            set({
+              launches: [...soFar],
+              timelineRange: computeTimelineRange(soFar),
+              isLoading: false,
+            });
+          },
+        );
+
+        set({ isLoading: false, lastRefresh: new Date() });
       } catch (error) {
         set({
           error: (error as Error).message || "Failed to fetch data",
@@ -688,36 +795,6 @@ export const useLaunchStore = create<LaunchStoreState>((set, get) => ({
     });
     if (launch) {
       get().pushSidebarView({ type: "launch-detail", data: launch });
-    }
-  },
-
-  selectPad: (pad) => {
-    set({ selectedPad: pad, sidebarOpen: pad ? true : get().sidebarOpen });
-    if (pad) {
-      get().setGlobeMode("pads");
-      get().pushSidebarView({ type: "pad-detail", data: pad });
-    }
-  },
-
-  selectAgency: (agency) => {
-    set({
-      selectedAgency: agency,
-      sidebarOpen: agency ? true : get().sidebarOpen,
-    });
-    if (agency) {
-      get().setGlobeMode("agencies");
-      get().pushSidebarView({ type: "agency-detail", data: agency });
-    }
-  },
-
-  selectRocket: (rocket) => {
-    set({
-      selectedRocket: rocket,
-      sidebarOpen: rocket ? true : get().sidebarOpen,
-    });
-    if (rocket) {
-      get().setGlobeMode("rockets");
-      get().pushSidebarView({ type: "rocket-detail", data: rocket });
     }
   },
 
@@ -852,6 +929,21 @@ export const useLaunchStore = create<LaunchStoreState>((set, get) => ({
       timelineDate: null,
     }),
 
+  /**
+   * Selecting a pad, rocket or agency goes through these, and only these.
+   *
+   * There were once `selectPad`/`selectRocket`/`selectAgency` counterparts to
+   * `selectLaunch` that additionally switched globe mode. They were unreachable
+   * — nothing ever called them — and they could not have worked if they had
+   * been: `setGlobeMode` calls `resetSidebarView`, which clears every selection,
+   * so each one wiped the selection it had just set one line earlier and left
+   * the sidebar rendering the list it was trying to navigate away from.
+   *
+   * Selecting an entity deliberately does not change globe mode. Navigating to
+   * a rocket from a launch's detail view should not tear the globe out of
+   * launches mode, and `Globe.tsx`'s camera controller already gates the rocket
+   * and timeline focus on their own modes.
+   */
   navigateToPad: (padId) => {
     const pad = get().pads.find((p) => p.id === padId);
     if (pad) {

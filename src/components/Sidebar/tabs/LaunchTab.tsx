@@ -99,11 +99,11 @@ export function LaunchTab() {
     [launches, pads, launchTab],
   );
 
-  const padById = useMemo(() => {
-    const map = new Map<number, (typeof pads)[number]>();
-    for (const pad of pads) map.set(pad.id, pad);
-    return map;
-  }, [pads]);
+  // Built once per load in the store rather than per component: the card loop
+  // below resolves all three of these for every visible row.
+  const padById = useLaunchStore((s) => s.padById);
+  const rocketById = useLaunchStore((s) => s.rocketById);
+  const agencyById = useLaunchStore((s) => s.agencyById);
 
   const countryOptions = useMemo<FilterOption[]>(() => {
     const codes = new Set<string>();
@@ -452,8 +452,12 @@ export function LaunchTab() {
             launch={launch}
             selected={selectedLaunch?.id === launch.id}
             pad={launch.pad_id ? padById.get(launch.pad_id) : undefined}
-            rocket={rockets.find((r) => r.id === launch.rocket_id)}
-            agency={agencies.find((a) => a.id === launch.agency_id)}
+            rocket={
+              launch.rocket_id ? rocketById.get(launch.rocket_id) : undefined
+            }
+            agency={
+              launch.agency_id ? agencyById.get(launch.agency_id) : undefined
+            }
             onClick={() => selectLaunch(launch)}
           />
         ))}

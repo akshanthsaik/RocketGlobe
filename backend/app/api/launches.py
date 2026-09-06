@@ -36,8 +36,13 @@ async def get_launches(
     if end_date:
         query = query.filter(Launch.net <= end_date)
 
-    # Order by launch date descending
-    query = query.order_by(Launch.net.desc())
+    # Order by launch date descending, with id as a tiebreaker. The id is what
+    # makes the ordering a total one, and paging depends on that: several
+    # hundred launches share a `net` with another launch, and OFFSET/LIMIT over
+    # a non-unique sort is free to return a tied row on two pages and drop
+    # another entirely, so a client reading the collection page by page would
+    # silently end up with duplicates and holes.
+    query = query.order_by(Launch.net.desc(), Launch.id.desc())
 
     launches = query.offset(skip).limit(limit).all()
     return launches

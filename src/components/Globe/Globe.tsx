@@ -7,10 +7,35 @@ import {
   getTimelineLaunchesForGlobe,
   getLaunchesForRocket,
   getLaunchesForAgency,
+  getLaunchYearHistogram,
 } from "../../store/launchStore";
 import "./Globe.css";
 import { Legend } from "./Legend";
-import { tierFor, agencyCountryTierFor } from "./padTiers";
+import { agencyCountryTierFor } from "./padTiers";
+import {
+  DEFAULT_FOCUS_PRIORITY,
+  cameraIntentsEqual,
+  nextFocusPriority,
+  pickCameraIntent,
+  resolveCameraCandidates,
+  type CameraCandidates,
+  type CameraIntent,
+  type FocusSource,
+  type PadTarget,
+} from "./cameraIntent";
+import {
+  entityIdForHoverTarget,
+  hoverTargetFromPick,
+  hoverTargetsEqual,
+  type HoverTarget,
+} from "./hoverTarget";
+import {
+  AGENCY_MARKER_STYLE,
+  hoveredMarkerStyle,
+  padMarkerStyle,
+  type MarkerStyle,
+} from "./markerStyle";
+import { ringsForHierarchy } from "./countryBorders";
 import { GlobeStats } from "./GlobeStats";
 import { GlobeControls } from "./GlobeControls";
 import { PadInsetView } from "./PadInsetView";
@@ -22,18 +47,17 @@ import { useEntityLaunchCounts } from "../../hooks/useEntityLaunchCounts";
 /**
  * Natural Earth 1:110m admin-0 boundaries, vendored into `public/data`.
  *
- * Local only, deliberately: outlines are the globe's only geography now, so
- * they cannot depend on a network fetch. The previous remote fallback also
- * used a different schema with no `ISO_A2`, which would have silently broken
- * the country shading in agencies mode even when it loaded.
+ * Local only: outlines are the globe's only geography, so they must not depend
+ * on a network fetch. Any replacement source has to carry `ISO_A2`, which the
+ * agencies-mode country shading reads.
  */
 const COUNTRY_GEOJSON_SOURCE = "/data/countries.geojson";
 
 /**
- * Natural Earth marks a handful of countries with "-99" in `ISO_A2` and puts
- * the usable code in `ISO_A2_EH` — France and Norway among them. A plain
- * `a || b` never reaches the fallback because "-99" is a truthy string, so
- * both were dropped from country shading.
+ * Natural Earth marks a handful of countries — France and Norway among them —
+ * with "-99" in `ISO_A2` and puts the usable code in `ISO_A2_EH`. "-99" is a
+ * truthy string, so the fallback has to be chosen by testing the value; a plain
+ * `a || b` would never reach it and those countries would lose their shading.
  */
 function readCountryCode(entity: Cesium.Entity): string | null {
   const candidates = [
@@ -52,46 +76,90 @@ function readCountryCode(entity: Cesium.Entity): string | null {
 
 /**
  * The globe carries no imagery. Geography is drawn as country outlines over a
- * flat ground, which is the same schematic language as the rest of the UI —
- * photographic tiles read as a foreign object in a flat, hard-edged system.
- *
- * It also means the app needs no Cesium Ion token and no network to render.
+ * flat ground, the same schematic language as the rest of the UI, and the app
+ * therefore needs no Cesium Ion token and no network to render.
  */
 /**
- * With lighting off the globe is a flat fill, so it only reads as a sphere if
- * it is clearly lighter than the space behind it. These three must stay well
- * separated in value — when land and space were a step apart the Earth
- * disappeared into its own background; when water matched space exactly the
- * sphere lost its silhouette and land looked like it was floating with
- * nothing under it. Water sits one step above the void, land one step above
- * water.
+ * Lighting is off, so the globe is a flat fill and only reads as a sphere while
+ * these three stay well separated in value: water one step above the void, land
+ * one step above water. Collapse land and space together and the Earth
+ * disappears into its own background; match water to space and the sphere loses
+ * its silhouette, leaving land with nothing under it.
  */
 const GLOBE_BASE_COLOR = Cesium.Color.fromCssColorString("#33302e");
 const GLOBE_WATER_COLOR = Cesium.Color.fromCssColorString("#201e1d");
 const SPACE_COLOR = Cesium.Color.fromCssColorString("#14100f");
 const COUNTRY_STROKE = Cesium.Color.fromCssColorString("#8d8886");
+/** Border tone for a country that has agencies in it, in agencies mode. */
+const COUNTRY_ACTIVE_STROKE =
+  Cesium.Color.fromCssColorString("#ff9783").withAlpha(0.7);
 
 /**
- * Country outlines are lifted just clear of the surface. Drawn at height 0
- * they are coplanar with the ellipsoid and z-fight, dropping out in patches.
- * Kept small: the lift also shows up as parallax against the pad markers at
- * grazing angles, so this trades just enough to stop the fighting.
+ * Country fills are lifted just clear of the surface. At height 0 they are
+ * coplanar with the ellipsoid and z-fight, dropping out in patches. The lift
+ * stays small because it also shows as parallax against the pad markers at
+ * grazing angles.
  */
 const OUTLINE_HEIGHT_METRES = 3_000;
-// Pad/agency markers sit above the country outline's height, not at ground
-// level (0m) - otherwise the now-opaque country fill (previously
-// transparent, so this was never visible) physically occludes part of every
+/**
+ * Borders are stroked as polylines a step above the fill they trace.
+ *
+ * They cannot be `polygon.outline` + `outlineWidth`: CesiumJS documents that
+ * width as "ignored on all major browsers on Windows platforms"
+ * (CesiumGS/cesium#40), and Windows is this app's only shipping platform, so
+ * every border would come out a 1px hairline and the design system's 2px rule
+ * could never reach geography. Polylines are drawn as screen-space quads rather
+ * than GL lines, so their width holds everywhere.
+ *
+ * This height must stay above OUTLINE_HEIGHT_METRES so the stroke does not
+ * z-fight the fill it outlines, and below MARKER_HEIGHT_METRES so it cannot
+ * clip markers.
+ */
+const BORDER_HEIGHT_METRES = 4_000;
+/**
+ * Angular granularity for geodesic border subdivision. At Cesium's default of
+ * one degree the 177-country border set builds far more vertices than a 1:110m
+ * simplification can justify; two degrees is still finer than the source data
+ * anywhere it matters.
+ */
+const BORDER_GRANULARITY = Cesium.Math.toRadians(2);
+const BORDER_WIDTH_PIXELS = 2;
+// Pad/agency markers must sit above the country fill's height, not at ground
+// level (0m): the fill is opaque, so at ground level it occludes part of every
 // marker sprite, clipping a bite out of each dot depending on view angle.
 const MARKER_HEIGHT_METRES = 5_000;
 
 /**
  * With no imagery there is nothing to look at below roughly regional scale, so
  * the camera stops where the schematic still reads: pads separate from their
- * neighbours and coastlines stay legible. Flying to a pinpoint over a
- * featureless surface would be worse than not flying at all.
+ * neighbours and coastlines legible.
  */
 const MIN_ZOOM_METRES = 250_000;
+/**
+ * Past this the globe is a dot in an empty frame and the only way back is the
+ * Reset view control. Comfortably clear of DEFAULT_CAMERA_DESTINATION's
+ * 20,000km so the overview itself is never against the stop.
+ */
+const MAX_ZOOM_METRES = 45_000_000;
 const FOCUS_ALTITUDE_METRES = 650_000;
+
+/**
+ * Straight down, but never *exactly* straight down.
+ *
+ * A pitch of exactly -PI/2 is the gimbal singularity: the rotation Cesium
+ * derives to reach it has a degenerate axis, and at extreme latitudes that
+ * degeneracy produces the "normalized result is not a number" crash
+ * recoverCamera exists to repair. Every camera move passes this orientation
+ * explicitly rather than letting `flyTo` or `setView` derive a nadir of its
+ * own. The 0.006-degree tilt is not visible at any altitude the camera can
+ * reach.
+ */
+const NADIR_PITCH = -(Math.PI / 2 - 1e-4);
+const NADIR_ORIENTATION = {
+  heading: 0.0,
+  pitch: NADIR_PITCH,
+  roll: 0.0,
+};
 
 // Agency labels only render below this camera distance - see the comment on
 // entity.label in syncAgencies. Well past regional scale (a few thousand km,
@@ -99,8 +167,8 @@ const FOCUS_ALTITUDE_METRES = 650_000;
 // 20,000km default overview, where all ~350 would overlap into mush.
 const AGENCY_LABEL_MAX_DISTANCE_METRES = 3_000_000;
 
-// Default overview camera position (used both on initial load and when
-// resetting the view on tab/mode switch).
+// Default overview camera position: where the globe starts, and where the
+// Reset view control flies back to.
 const DEFAULT_CAMERA_DESTINATION = Cesium.Cartesian3.fromDegrees(
   0,
   30,
@@ -108,13 +176,12 @@ const DEFAULT_CAMERA_DESTINATION = Cesium.Cartesian3.fromDegrees(
 );
 
 /**
- * A flat point-to-point flyTo reads as a slide, not a flight. These two
- * options are Cesium's own arc controls — no manual multi-leg path needed:
- * `pitchAdjustHeight` is the altitude above which the camera pitches to look
- * further ahead instead of straight down, so the climb and descent actually
- * look like a climb and descent; `maximumHeight` caps how high a flight is
- * allowed to arc. Capped well under the full-overview altitude so a short
- * pad-to-pad hop doesn't climb as dramatically as a cross-globe one.
+ * Cesium's own arc controls, which are what make a flyTo read as a flight
+ * rather than a slide. `pitchAdjustHeight` is the altitude above which the
+ * camera pitches to look further ahead instead of straight down, so the climb
+ * and descent look like one; `maximumHeight` caps how high a flight arcs, kept
+ * well under the full-overview altitude so a short pad-to-pad hop does not
+ * climb as dramatically as a cross-globe one.
  */
 const FLYOVER_PITCH_ADJUST_HEIGHT = FOCUS_ALTITUDE_METRES;
 const FLYOVER_MAXIMUM_HEIGHT = 2_500_000;
@@ -127,7 +194,7 @@ interface PadFocusTarget {
 /**
  * Shared by every "fly to a specific pad" call site (pad click, timeline
  * camera-follow, selected-launch highlight) so the arc tuning and callbacks
- * can't drift between them the way three independent flyTo calls did before.
+ * cannot drift between them.
  */
 function flyToPadFocus(
   viewer: Cesium.Viewer,
@@ -138,14 +205,11 @@ function flyToPadFocus(
     onCancel?: () => void;
   },
 ) {
-  // A destination picked at a grazing viewing angle (near the globe's limb -
-  // the same geometry that makes markers clip there, see MARKER_HEIGHT_METRES)
-  // can come back with a non-finite component. Flying to one is what
-  // triggers CesiumJS's "normalized result is not a number" crash deep in its
-  // own tween math (a degenerate cross-product), which kills the whole
-  // renderer. Cheaper to refuse the flight than to rely solely on recovering
-  // from it after the fact (see the scene.renderError listener in
-  // initializeViewer, which is the backstop for whatever this doesn't catch).
+  // A destination picked at a grazing viewing angle (near the globe's limb) can
+  // come back with a non-finite component, and flying to one triggers
+  // CesiumJS's "normalized result is not a number" crash deep in its own tween
+  // math, killing the renderer. Refuse the flight rather than rely on the
+  // scene.renderError backstop in initializeViewer.
   const { x, y, z } = destination;
   if (![x, y, z].every(Number.isFinite)) {
     console.warn(
@@ -156,9 +220,15 @@ function flyToPadFocus(
     return;
   }
 
+  // The destination being sound is only half of it - flyTo also reads the
+  // camera it is flying *from*.
+  ensureCameraUsable(viewer);
+
   try {
     viewer.camera.flyTo({
       destination,
+      // Pinned rather than derived - see NADIR_PITCH.
+      orientation: NADIR_ORIENTATION,
       duration: options?.duration ?? 2,
       pitchAdjustHeight: FLYOVER_PITCH_ADJUST_HEIGHT,
       maximumHeight: FLYOVER_MAXIMUM_HEIGHT,
@@ -166,52 +236,384 @@ function flyToPadFocus(
       cancel: options?.onCancel,
     });
   } catch (error) {
-    console.error("flyToPadFocus: camera.flyTo threw synchronously", error);
+    console.error(
+      "flyToPadFocus: camera.flyTo threw synchronously, recovering camera",
+      error,
+    );
+    recoverCamera(viewer);
     options?.onCancel?.();
   }
 }
 
 /**
- * Pad/agency markers sit MARKER_HEIGHT_METRES above the surface, which is
- * enough to clear the (also-raised) country outline polygon but not enough
- * to clear the globe's own horizon at a grazing viewing angle - a marker
- * can be geometrically behind the sphere's near-side bulge from the camera
- * even while "elevated", and Cesium depth-tests point sprites against the
- * globe per-pixel, so a marker straddling the horizon renders as a clipped
- * semicircle rather than a full circle or nothing at all.
+ * Repair a camera whose direction/up/right have gone degenerate - the
+ * corruption lives directly in those raw Cartesian3 fields, not in a derived
+ * cache.
  *
- * Cesium's own horizon-culling utility (EllipsoidalOccluder) isn't part of
- * the public API this package exports - Occluder is the public equivalent,
- * built from a bounding sphere standing in for the globe. Toggling
- * `entity.show` from a real visibility test (rather than trying to tune
- * marker height indefinitely) is what actually fixes this: markers the
- * occluder says are genuinely on the far side are hidden outright, so
- * disabling depth test on the ones that remain shown (see the point
- * graphics below) can no longer leak markers through the globe - only
- * already-visible ones ever reach the GPU.
+ * This must overwrite position/direction/up/right directly. No Cesium method
+ * can do the repair, because every accessor that touches the camera -
+ * positionWC, scene.pick, a flyTo's initial-heading computation, even a plain
+ * camera.setView() - first calls Cesium's internal updateMembers(), which
+ * normalizes those same three fields in place and throws the identical
+ * "normalized result is not a number" DeveloperError when one of them is
+ * zero-length or NaN. setView() included: its _setTransform() step clones
+ * positionWC/directionWC/upWC to preserve continuity, so it re-throws from the
+ * exact corruption it was called to fix. The frame below is therefore computed
+ * independently, via Transforms.eastNorthUpToFixedFrame on a fixed destination.
+ *
+ * That frame is *exact* nadir, unlike NADIR_PITCH. The singularity is in
+ * deriving a rotation to reach a -PI/2 pitch, not in holding that pose:
+ * direction (-up) and up (north) are orthogonal here, so the frame is well
+ * conditioned, and the next flight supplies its own orientation anyway.
  */
+function recoverCamera(viewer: Cesium.Viewer) {
+  const camera = viewer.camera;
+  camera.cancelFlight();
+
+  const enuFrame = Cesium.Transforms.eastNorthUpToFixedFrame(
+    DEFAULT_CAMERA_DESTINATION,
+    viewer.scene.globe.ellipsoid,
+  );
+  const east = Cesium.Matrix4.getColumn(enuFrame, 0, new Cesium.Cartesian4());
+  const north = Cesium.Matrix4.getColumn(enuFrame, 1, new Cesium.Cartesian4());
+  const localUp = Cesium.Matrix4.getColumn(
+    enuFrame,
+    2,
+    new Cesium.Cartesian4(),
+  );
+
+  Cesium.Cartesian3.clone(DEFAULT_CAMERA_DESTINATION, camera.position);
+  // Nadir: the orientation an uncorrupted setView({ destination }) produces.
+  Cesium.Cartesian3.negate(
+    new Cesium.Cartesian3(localUp.x, localUp.y, localUp.z),
+    camera.direction,
+  );
+  Cesium.Cartesian3.clone(
+    new Cesium.Cartesian3(north.x, north.y, north.z),
+    camera.up,
+  );
+  Cesium.Cartesian3.clone(
+    new Cesium.Cartesian3(east.x, east.y, east.z),
+    camera.right,
+  );
+
+  // requestRenderMode is on, so Cesium only repaints in response to camera
+  // methods that call requestRender() themselves (setView, flyTo, mouse
+  // drag/zoom). Writing these fields directly skips all of that, so without
+  // this the canvas holds the last frame painted before the corruption until
+  // something unrelated happens to trigger a render.
+  viewer.scene.requestRender();
+}
+
+/**
+ * Is the camera in a state Cesium can still do arithmetic on?
+ *
+ * This reads the camera's plain mutable fields only. Never the WC getters
+ * (positionWC and friends), which run the same updateMembers() normalisation
+ * that throws on exactly the input this is trying to detect — asking the
+ * question must not itself raise the error being asked about.
+ */
+function cameraIsUsable(viewer: Cesium.Viewer): boolean {
+  const camera = viewer.camera;
+  const vectors = [camera.position, camera.direction, camera.up, camera.right];
+
+  return vectors.every(
+    (vector) =>
+      vector &&
+      Number.isFinite(vector.x) &&
+      Number.isFinite(vector.y) &&
+      Number.isFinite(vector.z) &&
+      Cesium.Cartesian3.magnitudeSquared(vector) > 0,
+  );
+}
+
+/**
+ * Repair a degenerate camera *before* flying instead of after crashing.
+ *
+ * `camera.flyTo` computes the flight's starting point from the camera's
+ * current state, so a camera in the state recoverCamera exists to fix makes the
+ * very next flyTo throw "normalized result is not a number" from inside
+ * Cesium's own tween setup, before any flight begins. Repairing first means the
+ * user sees a flight rather than a hard snap to the overview plus a console
+ * error.
+ */
+function ensureCameraUsable(viewer: Cesium.Viewer): void {
+  if (cameraIsUsable(viewer)) return;
+
+  console.warn(
+    "ensureCameraUsable: camera is degenerate before a flight, recovering",
+  );
+  recoverCamera(viewer);
+}
+
+/**
+ * Markers must be horizon-culled. MARKER_HEIGHT_METRES clears the raised
+ * country fill but not the globe's own horizon: at a grazing angle a marker can
+ * be geometrically behind the sphere's near-side bulge while still "elevated",
+ * and Cesium depth-tests point sprites against the globe per-pixel, so one
+ * straddling the limb renders as a clipped semicircle. Toggling `entity.show`
+ * from a real visibility test hides those outright, which is also what makes
+ * disabling the depth test on the markers that remain shown (see the point
+ * graphics below) safe: only markers already known to be on the near side ever
+ * reach the GPU.
+ *
+ * Cesium's EllipsoidalOccluder is not part of this package's public API, so the
+ * test uses Occluder, built from a bounding sphere standing in for the globe.
+ * This runs on every camera.changed, so it reuses the scratch values below
+ * instead of allocating an Occluder, a BoundingSphere, a JulianDate and one
+ * Cartesian3 per marker on each pass - both Occluder.fromBoundingSphere and
+ * ConstantPositionProperty.getValue take a result object to write into.
+ */
+const scratchOccluderSphere = new Cesium.BoundingSphere(
+  Cesium.Cartesian3.ZERO,
+  1,
+);
+const scratchOccluder = new Cesium.Occluder(
+  scratchOccluderSphere,
+  Cesium.Cartesian3.UNIT_X,
+);
+const scratchMarkerPosition = new Cesium.Cartesian3();
+const scratchVisibilityTime = new Cesium.JulianDate();
+
 function updateMarkerVisibility(
   viewer: Cesium.Viewer,
   dataSources: (Cesium.CustomDataSource | null)[],
 ) {
-  const ellipsoid = viewer.scene.globe.ellipsoid;
-  const occluder = new Cesium.Occluder(
-    new Cesium.BoundingSphere(Cesium.Cartesian3.ZERO, ellipsoid.minimumRadius),
-    viewer.camera.positionWC,
-  );
-  const now = Cesium.JulianDate.now();
+  // camera.positionWC is a lazy getter that can throw the same degenerate-
+  // camera DeveloperError as scene.pick (see recoverCamera), and this runs on
+  // every camera.changed event, which fires constantly during a flight, so it
+  // is a likely first place a corrupted camera surfaces.
+  let cameraPosition: Cesium.Cartesian3;
+  try {
+    cameraPosition = viewer.camera.positionWC;
+  } catch (error) {
+    console.error(
+      "updateMarkerVisibility: reading camera.positionWC threw, recovering camera",
+      error,
+    );
+    recoverCamera(viewer);
+    return;
+  }
 
+  const ellipsoid = viewer.scene.globe.ellipsoid;
+  scratchOccluderSphere.radius = ellipsoid.minimumRadius;
+  const occluder = Cesium.Occluder.fromBoundingSphere(
+    scratchOccluderSphere,
+    cameraPosition,
+    scratchOccluder,
+  );
+  const now = Cesium.JulianDate.now(scratchVisibilityTime);
+
+  let changed = false;
   for (const dataSource of dataSources) {
     if (!dataSource) continue;
     for (const entity of dataSource.entities.values) {
-      const position = entity.position?.getValue(now);
+      const position = entity.position?.getValue(now, scratchMarkerPosition);
       if (!position) continue;
       const visible = occluder.isPointVisible(position);
       if (entity.show !== visible) {
         entity.show = visible;
+        changed = true;
       }
     }
   }
+
+  // requestRenderMode means nothing repaints unless something asks. Only ask
+  // when a marker actually flipped, so an ordinary camera move that changes no
+  // visibility costs no extra frame.
+  if (changed) viewer.scene.requestRender();
+}
+
+/** The one place a MarkerStyle's CSS colours become Cesium colours. */
+function markerColors(style: MarkerStyle) {
+  return {
+    color:
+      style.fill === null
+        ? Cesium.Color.TRANSPARENT
+        : Cesium.Color.fromCssColorString(style.fill).withAlpha(
+            style.fillAlpha,
+          ),
+    outlineColor: Cesium.Color.fromCssColorString(style.outline).withAlpha(
+      style.outlineAlpha,
+    ),
+  };
+}
+
+/**
+ * Style a marker in place.
+ *
+ * Assigning a fresh `PointGraphics` makes Cesium's visualizer tear the marker's
+ * primitive down and rebuild it. Setting the values inside the existing
+ * constant properties is a per-instance attribute update instead. That matters
+ * most for hover, which restyles on pointer movement, and for timeline
+ * playback, which restyles every pad whose count changed on each tick.
+ *
+ * Falls back to building the graphics when they are absent or have been
+ * replaced by something that is not constant, so this cannot silently no-op.
+ */
+function applyMarkerStyle(entity: Cesium.Entity, style: MarkerStyle) {
+  const { color, outlineColor } = markerColors(style);
+  const point = entity.point;
+
+  const pixelSize = point?.pixelSize;
+  const pointColor = point?.color;
+  const pointOutlineColor = point?.outlineColor;
+  const outlineWidth = point?.outlineWidth;
+
+  if (
+    pixelSize instanceof Cesium.ConstantProperty &&
+    pointColor instanceof Cesium.ConstantProperty &&
+    pointOutlineColor instanceof Cesium.ConstantProperty &&
+    outlineWidth instanceof Cesium.ConstantProperty
+  ) {
+    pixelSize.setValue(style.pixelSize);
+    pointColor.setValue(color);
+    pointOutlineColor.setValue(outlineColor);
+    outlineWidth.setValue(style.outlineWidth);
+    return;
+  }
+
+  entity.point = new Cesium.PointGraphics({
+    pixelSize: style.pixelSize,
+    color,
+    outlineColor,
+    outlineWidth: style.outlineWidth,
+    // Safe unconditionally: updateMarkerVisibility hides anything genuinely on
+    // the far side via entity.show, so a marker that reaches the GPU at all is
+    // meant to be fully visible.
+    disableDepthTestDistance: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** A marker's style, derived from the entity itself rather than from a cache. */
+function markerStyleForEntity(
+  entity: Cesium.Entity,
+  hovered: boolean,
+): MarkerStyle {
+  const type = entity.properties?.type?.getValue();
+  const base =
+    type === "agency"
+      ? AGENCY_MARKER_STYLE
+      : padMarkerStyle(entity.properties?.launchCount?.getValue() ?? 0);
+
+  return hovered ? hoveredMarkerStyle(base) : base;
+}
+
+/** Toggled on the canvas by the hover handler; styled in Globe.css. */
+const HOVER_CURSOR_CLASS = "globe-hover-target";
+
+function setHoverCursor(viewer: Cesium.Viewer, hovering: boolean): void {
+  viewer.scene.canvas.classList.toggle(HOVER_CURSOR_CLASS, hovering);
+}
+
+const scratchMaterialColor = new Cesium.Color();
+
+/**
+ * Recolour a material without replacing it.
+ *
+ * Swapping in a new `ColorMaterialProperty` makes Cesium's geometry batch drop
+ * the entity and rebuild it; mutating the colour inside the existing one is an
+ * attribute update. The equality check keeps a restyle pass that changes
+ * nothing — the common case when switching between two non-agency modes — from
+ * touching the batch at all.
+ */
+function applyMaterialColor(
+  material: Cesium.MaterialProperty | undefined,
+  color: Cesium.Color,
+  time: Cesium.JulianDate,
+): void {
+  if (!(material instanceof Cesium.ColorMaterialProperty)) return;
+
+  const colorProperty = material.color;
+  if (!(colorProperty instanceof Cesium.ConstantProperty)) return;
+
+  const current = colorProperty.getValue(time, scratchMaterialColor);
+  if (current instanceof Cesium.Color && Cesium.Color.equals(current, color)) {
+    return;
+  }
+
+  colorProperty.setValue(color);
+}
+
+/** Lift a ring off the surface so its stroke does not fight the fill it traces. */
+function raiseRing(
+  positions: Cesium.Cartesian3[],
+  ellipsoid: Cesium.Ellipsoid,
+  height: number,
+): Cesium.Cartesian3[] {
+  const scratch = new Cesium.Cartographic();
+
+  return positions.map((position) => {
+    const carto = Cesium.Cartographic.fromCartesian(
+      position,
+      ellipsoid,
+      scratch,
+    );
+    // Undefined only at the ellipsoid's centre, which no border vertex is.
+    if (!carto) return position;
+    return Cesium.Cartesian3.fromRadians(
+      carto.longitude,
+      carto.latitude,
+      height,
+      ellipsoid,
+    );
+  });
+}
+
+/**
+ * Stroke every country's rings as polylines, one entity per ring.
+ *
+ * See BORDER_HEIGHT_METRES for why this exists rather than `polygon.outline`.
+ * Returns the country-entity-id -> border-entities index that agencies-mode
+ * shading uses.
+ */
+function buildCountryBorders(
+  countries: Cesium.GeoJsonDataSource,
+  borders: Cesium.CustomDataSource,
+  ellipsoid: Cesium.Ellipsoid,
+): Map<string, Cesium.Entity[]> {
+  const byCountry = new Map<string, Cesium.Entity[]>();
+  const time = Cesium.JulianDate.now();
+
+  for (const country of countries.entities.values) {
+    if (!country.polygon) continue;
+
+    let rings: Cesium.Cartesian3[][];
+    try {
+      rings = ringsForHierarchy<Cesium.Cartesian3>(
+        country.polygon.hierarchy?.getValue(time),
+      );
+    } catch (error) {
+      console.warn("Failed to read a country polygon hierarchy", error);
+      continue;
+    }
+    if (rings.length === 0) continue;
+
+    const entities = rings.map((ring, index) =>
+      borders.entities.add({
+        id: `border-${String(country.id)}-${index}`,
+        polyline: {
+          positions: raiseRing(ring, ellipsoid, BORDER_HEIGHT_METRES),
+          width: BORDER_WIDTH_PIXELS,
+          material: new Cesium.ColorMaterialProperty(COUNTRY_STROKE),
+          // Must be GEODESIC. RHUMB crashes a geometry worker on
+          // antimeridian-crossing countries (see the polygon arcType below),
+          // and a straight chord is no good either: Natural Earth's 1:110m
+          // simplification leaves some borders as single segments hundreds of
+          // kilometres long, and a chord across one of those sags further below
+          // the surface than BORDER_HEIGHT_METRES lifts it. Geodesic
+          // subdivision follows the curve instead of cutting through it.
+          arcType: Cesium.ArcType.GEODESIC,
+          granularity: BORDER_GRANULARITY,
+          clampToGround: false,
+        },
+      }),
+    );
+
+    byCountry.set(String(country.id), entities);
+  }
+
+  return byCountry;
 }
 
 export function Globe() {
@@ -219,11 +621,31 @@ export function Globe() {
   const viewerRef = useRef<Cesium.Viewer | null>(null);
   const handlerRef = useRef<Cesium.ScreenSpaceEventHandler | null>(null);
   const countriesRef = useRef<Cesium.GeoJsonDataSource | null>(null);
+  const bordersDataSourceRef = useRef<Cesium.CustomDataSource | null>(null);
+  // Country entity id -> the polyline entities tracing that country's rings,
+  // so agencies-mode shading can recolour a country's border without
+  // re-deriving which polylines belong to it.
+  const bordersByCountryRef = useRef<Map<string, Cesium.Entity[]>>(new Map());
   const padsDataSourceRef = useRef<Cesium.CustomDataSource | null>(null);
   const agenciesDataSourceRef = useRef<Cesium.CustomDataSource | null>(null);
   const overlayDataSourceRef = useRef<Cesium.CustomDataSource | null>(null);
-  const cameraFlyToRef = useRef<boolean>(false);
-  const lastTimelineDateRef = useRef<Date | null>(null);
+  // Camera bookkeeping, all owned by the single controller effect below.
+  // `lastCameraIntent` is what was actually flown, so an unchanged intent
+  // issues no second flight; `lastCandidates` and `focusPriority` carry the
+  // recency ordering across renders (see nextFocusPriority); `flightToken`
+  // invalidates a superseded flight's callbacks so the one that gets cancelled
+  // cannot clear the focus card belonging to the flight that replaced it.
+  const lastCameraIntentRef = useRef<CameraIntent | null>(null);
+  const lastCandidatesRef = useRef<CameraCandidates | null>(null);
+  const focusPriorityRef = useRef<FocusSource[]>([...DEFAULT_FOCUS_PRIORITY]);
+  // One flight at a time, newest destination wins. See flyToPadTarget.
+  const isFlyingRef = useRef(false);
+  const pendingPadTargetRef = useRef<PadTarget | null>(null);
+  const flightGenerationRef = useRef(0);
+  // Hover bookkeeping. `hoverGeneration` drops stale pickAsync answers, which
+  // can resolve after the pointer has already moved on.
+  const hoverRef = useRef<HoverTarget | null>(null);
+  const hoverGenerationRef = useRef(0);
 
   const [isReady, setIsReady] = useState(false);
   const [viewerReady, setViewerReady] = useState(false);
@@ -231,6 +653,16 @@ export function Globe() {
   // Drives the "Focusing" card and holds the pad inset back until the
   // flight actually lands, so the two don't show at once.
   const [focusTarget, setFocusTarget] = useState<PadFocusTarget | null>(null);
+
+  // The pad the camera was last flown to, kept so the inset has something to
+  // show when nothing in the store points at a pad. Selecting a rocket sets
+  // only `selectedRocket`; the pad it flies to is derived here (the rocket's
+  // most-used pad, see mostUsedPadIdForRocket) and exists nowhere else, so
+  // without this the flight lands on a pad the inset cannot name. Deliberately
+  // local rather than written back as `selectedPad`: that field means "the
+  // user picked this pad" and is one of the camera's own focus sources, so
+  // setting it from here would feed the camera its own output.
+  const [flownPadId, setFlownPadId] = useState<number | null>(null);
 
   // Store slices
   const pads = useLaunchStore((state) => state.pads);
@@ -244,12 +676,13 @@ export function Globe() {
 
   const timelineDate = useLaunchStore((state) => state.timelineDate);
   const timelineEnabled = useLaunchStore((s) => s.timelineEnabled);
-  const isTimelinePlaying = useLaunchStore((state) => state.isTimelinePlaying);
 
   const globeMode = useLaunchStore((state) => state.globeMode);
   const isLoading = useLaunchStore((state) => state.isLoading);
   const showInset = Boolean(
-    (selectedLaunch || selectedPad) && !isLoading && !focusTarget,
+    (selectedLaunch || selectedPad || flownPadId !== null) &&
+    !isLoading &&
+    !focusTarget,
   );
 
   const launchTab = useLaunchStore((s) => s.launchTab);
@@ -307,21 +740,9 @@ export function Globe() {
     [filterState],
   );
 
-  const padById = useMemo(() => {
-    const map = new Map<number, (typeof pads)[number]>();
-    pads.forEach((pad) => {
-      map.set(pad.id, pad);
-    });
-    return map;
-  }, [pads]);
-
-  const agencyById = useMemo(() => {
-    const map = new Map<number, (typeof agencies)[number]>();
-    agencies.forEach((agency) => {
-      map.set(agency.id, agency);
-    });
-    return map;
-  }, [agencies]);
+  // Shared with the sidebar rather than rebuilt here — same load, same maps.
+  const padById = useLaunchStore((state) => state.padById);
+  const agencyById = useLaunchStore((state) => state.agencyById);
 
   const launchesForPads = useMemo(() => {
     if (globeMode === "launches") {
@@ -342,11 +763,9 @@ export function Globe() {
     return computeAgencyPositions(agencies, pads, launches);
   }, [agencies, pads, launches]);
 
-  // Compute pads to show based on mode and filters
   const padsToShow = useMemo(() => {
     let filteredPads = pads;
 
-    // Apply search filter for pads mode
     if (globeMode === "pads" && padSearchQuery) {
       const query = padSearchQuery.toLowerCase();
       filteredPads = filteredPads.filter((p) =>
@@ -355,12 +774,14 @@ export function Globe() {
     }
 
     if (globeMode === "launches") {
-      // WHEN TIMELINE IS ENABLED: Show all pads (they'll be colored based on activity)
+      // Timeline playback keeps every pad on the globe and lets the activity
+      // ramp carry the change, so pads do not appear and vanish under the
+      // scrubber. Outside playback there is nothing to animate, so only pads
+      // with a launch matching the current filters are worth drawing.
       if (timelineEnabled) {
         return filteredPads;
       }
 
-      // WHEN TIMELINE IS DISABLED: Show only pads with active launches (original behavior)
       const padIds = new Set(
         activeLaunches.map((l) => l.pad_id).filter((id): id is number => !!id),
       );
@@ -397,61 +818,107 @@ export function Globe() {
     activeLaunches,
   ]);
 
-  // Check if container is ready
-  useEffect(() => {
-    if (!containerRef.current) return;
+  /**
+   * Move the hover highlight, if it actually moved.
+   *
+   * Every marker's base style is re-derivable from its own entity properties
+   * (`launchCount` for a pad, a constant for an agency), so leaving hover needs
+   * no saved copy of what the marker looked like before. That is what keeps
+   * this correct when a timeline tick restyles the very marker the pointer is
+   * resting on.
+   *
+   * Stable identity: it touches refs only, so the viewer effect can depend on
+   * it without ever tearing the viewer down.
+   */
+  const applyHover = useCallback((target: HoverTarget | null) => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed()) return;
+    if (hoverTargetsEqual(hoverRef.current, target)) return;
 
-    const checkContainer = () => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          setIsReady(true);
-        } else {
-          setTimeout(checkContainer, 100);
-        }
-      }
+    const restyle = (candidate: HoverTarget | null, hovered: boolean) => {
+      if (!candidate) return;
+      const source =
+        candidate.kind === "pad"
+          ? padsDataSourceRef.current
+          : agenciesDataSourceRef.current;
+      const entity = source?.entities.getById(
+        entityIdForHoverTarget(candidate),
+      );
+      if (!entity) return;
+      applyMarkerStyle(entity, markerStyleForEntity(entity, hovered));
     };
 
-    const timer = setTimeout(checkContainer, 50);
-    return () => clearTimeout(timer);
+    restyle(hoverRef.current, false);
+    hoverRef.current = target;
+    restyle(target, true);
+
+    setHoverCursor(viewer, target !== null);
+    viewer.scene.requestRender();
+  }, []);
+
+  // Cesium needs a container with a real size before it will build a viewer.
+  // A ResizeObserver reports the first non-zero box and disconnects, leaving
+  // nothing scheduled that could fire after unmount.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      setIsReady(true);
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          observer.disconnect();
+          setIsReady(true);
+          return;
+        }
+      }
+    });
+    observer.observe(container);
+
+    return () => observer.disconnect();
   }, []);
 
   // Initialize Cesium viewer
   useEffect(() => {
     if (!isReady || !containerRef.current || viewerRef.current) return;
 
-    // StrictMode runs this effect, cleans it up, and reruns it immediately in
-    // dev to surface exactly this class of bug: initializeViewer is async, so
-    // the cleanup below can destroy `viewer` while a suspended `await` still
-    // holds a reference to it. Every await is followed by a `cancelled` check
-    // so a stale continuation stops instead of calling methods on (or
-    // reporting errors from) a viewer that cleanup already tore down.
+    // initializeViewer is async, so the cleanup below can destroy `viewer`
+    // while a suspended `await` still holds a reference to it - StrictMode's
+    // mount/cleanup/remount in dev makes that routine. Every await must be
+    // followed by a `cancelled` check so a stale continuation stops instead of
+    // calling methods on (or reporting errors from) a torn-down viewer.
     let cancelled = false;
     let viewer: Cesium.Viewer | null = null;
     let handler: Cesium.ScreenSpaceEventHandler | null = null;
+    let removeCameraChangedListener: (() => void) | null = null;
+    let removePointerLeaveListener: (() => void) | null = null;
 
     const initializeViewer = async () => {
       try {
         if (!containerRef.current) throw new Error("Container lost");
 
-        // EllipsoidTerrainProvider for faster initial load. Could upgrade to
-        // Cesium.createWorldTerrainAsync() later for real terrain visuals.
+        // A bare ellipsoid: this globe loads no terrain and no imagery.
         const terrainProvider = new Cesium.EllipsoidTerrainProvider();
 
         viewer = new Cesium.Viewer(containerRef.current, {
           terrainProvider,
           // Without this, Cesium's Viewer constructor kicks off a network
           // request for its default Ion base imagery layer (Cesium World
-          // Imagery) before the removeAll() below ever runs - that request
-          // has no token this app registers, so it just fails loudly in the
-          // console for no benefit. false skips creating that layer at all.
+          // Imagery), which this app has no token for and does not want; false
+          // skips creating that layer at all.
           baseLayer: false,
           baseLayerPicker: false,
           geocoder: false,
-          // Cesium's own toolbar is disabled entirely: it anchors top-right,
-          // where the globe controls live, and its chrome could only be
-          // brought in line with the rest of the UI through !important
-          // overrides. The reset it provided is reimplemented in GlobeControls.
+          // Cesium's own toolbar stays disabled: it anchors top-right, where
+          // GlobeControls lives, and its chrome only comes into line with the
+          // rest of the UI through !important overrides. GlobeControls provides
+          // the reset it would offer.
           homeButton: false,
           sceneModePicker: false,
           navigationHelpButton: false,
@@ -461,31 +928,56 @@ export function Globe() {
           infoBox: false,
           selectionIndicator: false,
           shouldAnimate: false,
-          // Performance optimizations
+          // The scene repaints only when something asks, so anything that
+          // changes it must call scene.requestRender().
           requestRenderMode: true,
           maximumRenderTimeChange: Infinity,
-          // Cesium's own default error panel is disabled in favor of the
-          // renderError listener below, which resumes rendering instead of
-          // leaving the viewer permanently dead - see the comment there.
+          // Nothing here ever morphs to 2D or Columbus view - the scene mode
+          // picker is disabled above and no code calls morphTo*. Saying so lets
+          // Cesium drop the 2D/Columbus vertex attributes it would otherwise
+          // carry on every geometry it builds, which here is 177 country
+          // polygons plus their borders.
+          scene3DOnly: true,
+          // The renderError listener below handles render-loop errors instead,
+          // resuming rendering rather than leaving the viewer dead behind
+          // Cesium's default error panel.
           showRenderLoopErrors: false,
         });
         if (cancelled) return;
 
-        // A single bad camera.flyTo (e.g. a known CesiumJS edge case where an
-        // extreme-latitude destination combined with pitchAdjustHeight makes
-        // an internal cross-product degenerate - "normalized result is not a
-        // number") throws from inside Cesium's own per-frame tween update.
-        // Cesium's default behavior on any render-loop error is to set
-        // useDefaultRenderLoop to false and stop rendering entirely, which
-        // would otherwise kill the whole globe until the app is reloaded over
-        // one bad click. Resuming here trades "one flight animation glitches"
-        // for "the app stays alive" - the right trade for a single stray
-        // camera move.
+        // The Viewer widget wires up its own click/double-click handlers, purely
+        // to maintain viewer.selectedEntity/trackedEntity for the built-in info
+        // box and selection indicator - both disabled above, neither read by
+        // this app. They call scene.pick() with no error handling, on Cesium's
+        // own ScreenSpaceEventHandler instance rather than this component's, so
+        // no try/catch here can wrap them and they are an un-guardable path to
+        // the degenerate-camera crash (see recoverCamera). Removing them closes
+        // that path.
+        viewer.screenSpaceEventHandler.removeInputAction(
+          Cesium.ScreenSpaceEventType.LEFT_CLICK,
+        );
+        viewer.screenSpaceEventHandler.removeInputAction(
+          Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK,
+        );
+
+        // A bad camera.flyTo can throw from inside Cesium's own per-frame tween
+        // update ("normalized result is not a number"). Cesium's default on any
+        // render-loop error is to set useDefaultRenderLoop to false and stop
+        // rendering entirely, killing the globe until the app is reloaded, so
+        // resuming here trades one glitched flight animation for the app
+        // staying alive.
         viewer.scene.renderError.addEventListener((_scene, error) => {
           console.error("Cesium render error, resuming render loop", error);
           if (viewer) {
+            // recoverCamera is required, not just resuming the loop: the tween
+            // can write a bad value straight into camera.direction/up/right
+            // before it throws, and that corruption survives cancelling the
+            // flight, so the next render would read the same broken fields and
+            // throw again forever. It also cancels the flight (leaving the
+            // tween registered re-throws every frame) and requests the repaint
+            // that useDefaultRenderLoop alone will not trigger.
             viewer.useDefaultRenderLoop = true;
-            viewer.scene.requestRender();
+            recoverCamera(viewer);
           }
         });
 
@@ -503,26 +995,28 @@ export function Globe() {
         overlayDataSourceRef.current = overlaySource;
 
         // Re-run horizon visibility (see updateMarkerVisibility) whenever the
-        // camera moves enough to matter - camera.changed already debounces to
-        // "moved by a meaningful percentage", so this isn't a per-frame cost
-        // for what's only a few hundred cheap point-vs-sphere checks anyway.
-        viewer.camera.changed.addEventListener(() => {
-          if (viewer) {
-            updateMarkerVisibility(viewer, [
-              padsDataSourceRef.current,
-              agenciesDataSourceRef.current,
-            ]);
-          }
-        });
+        // camera moves enough to matter. percentageChanged defaults to 0.5, so
+        // the camera must move half its own frame before `changed` fires at
+        // all, which is too coarse for horizon culling: markers crossing the
+        // limb during a flight pop in and out several frames late. 0.1 looks
+        // continuous and is still far cheaper than running this per frame.
+        viewer.camera.percentageChanged = 0.1;
+        removeCameraChangedListener = viewer.camera.changed.addEventListener(
+          () => {
+            if (viewer) {
+              updateMarkerVisibility(viewer, [
+                padsDataSourceRef.current,
+                agenciesDataSourceRef.current,
+              ]);
+            }
+          },
+        );
 
-        // No imagery layers at all — the globe is a flat ground with country
-        // outlines drawn over it. Nothing here touches the network. Water
-        // reads as a distinct, darker tone from land (and a distinct,
-        // lighter tone from the void) by giving the globe itself
-        // GLOBE_WATER_COLOR and filling land polygons with GLOBE_BASE_COLOR
-        // — see the fill assignments below and in the two agencies-mode
-        // effects, which must all agree or land silently disappears into the
-        // water tone whenever fill resets to transparent.
+        // The globe itself carries the water tone and land polygons are filled
+        // with GLOBE_BASE_COLOR, which is what separates water from land and
+        // from the void. Every fill assignment - here, below, and in the
+        // agencies-mode effect - must agree: a country left transparent
+        // disappears into the water tone.
         viewer.scene.globe.baseColor = GLOBE_WATER_COLOR;
 
         viewer.scene.globe.enableLighting = false;
@@ -533,11 +1027,41 @@ export function Globe() {
         if (viewer.scene.moon) viewer.scene.moon.show = false;
         viewer.scene.backgroundColor = SPACE_COLOR;
 
-        viewer.scene.screenSpaceCameraController.minimumZoomDistance =
-          MIN_ZOOM_METRES;
+        // Fog blends distant globe toward the atmosphere colour. The
+        // atmosphere is off and the ground is a flat fill, so all fog can do
+        // here is wash out the far limb with a tone that belongs to no token.
+        viewer.scene.fog.enabled = false;
+        // Skirts exist to hide cracks between terrain tiles at differing
+        // levels of detail. EllipsoidTerrainProvider has no such cracks, so
+        // they are geometry drawn for nothing.
+        viewer.scene.globe.showSkirts = false;
+        // Terrain LOD is tuned for imagery detail this globe does not load.
+        // The only thing tile density buys here is the smoothness of the
+        // silhouette, and 4 (default 2) still reads as a circle at the
+        // MIN_ZOOM_METRES cap while cutting the tile count substantially.
+        viewer.scene.globe.maximumScreenSpaceError = 4;
+        // msaaSamples stays at its default 4 - hard flat edges are what this
+        // design is made of - which makes Cesium's FXAA pass a second, softer
+        // pass over an already-resolved image for no gain.
+        viewer.scene.postProcessStages.fxaa.enabled = false;
+
+        const cameraController = viewer.scene.screenSpaceCameraController;
+        cameraController.minimumZoomDistance = MIN_ZOOM_METRES;
+        // Silently ignored unless collision detection is on, which it is by
+        // default - noted because turning that off elsewhere would disable
+        // this without any error.
+        cameraController.maximumZoomDistance = MAX_ZOOM_METRES;
+        // Stops the camera dropping below the horizon, where an unlit flat
+        // ground with no imagery reads as a rendering fault rather than a
+        // viewpoint.
+        cameraController.maximumTiltAngle = Math.PI / 2;
+        // First-person look has no use on a globe framed from above and is the
+        // quickest way for a drag to leave the user pointing at empty space.
+        cameraController.enableLook = false;
 
         viewer.camera.setView({
           destination: DEFAULT_CAMERA_DESTINATION,
+          orientation: NADIR_ORIENTATION,
         });
 
         // Country outlines. Kept in its own try/catch: a failure here costs
@@ -558,29 +1082,32 @@ export function Globe() {
             },
           );
           if (cancelled) return;
-          // Process each entity safely
           countries.entities.values.forEach((entity) => {
-            // Only process if it's actually a polygon
             if (entity.polygon) {
               try {
+                // One ColorMaterialProperty per polygon, created here and never
+                // replaced. Restyling mutates the colour inside it (see
+                // applyMaterialColor): swapping in a new material property
+                // makes Cesium drop the entity from its geometry batch and
+                // rebuild it, where changing the colour is a per-instance
+                // attribute update. With 177 polygons restyled on every mode
+                // switch, that is the difference between a hitch and nothing.
                 entity.polygon.material = new Cesium.ColorMaterialProperty(
                   GLOBE_BASE_COLOR,
                 );
-                entity.polygon.outline = new Cesium.ConstantProperty(true);
-                entity.polygon.outlineColor = new Cesium.ConstantProperty(
-                  COUNTRY_STROKE,
-                );
-                entity.polygon.outlineWidth = new Cesium.ConstantProperty(1);
+                // Borders are polylines - see BORDER_HEIGHT_METRES for why
+                // polygon.outline cannot carry them on this app's platform.
+                entity.polygon.outline = new Cesium.ConstantProperty(false);
                 entity.polygon.height = new Cesium.ConstantProperty(
                   OUTLINE_HEIGHT_METRES,
                 );
-                // GeoJsonDataSource defaults polygons to arcType RHUMB. Rhumb
-                // subdivision measures the wraparound edge of an antimeridian-
-                // crossing country (Russia, Fiji, the US via the Aleutians) as
-                // ~360deg wide instead of the true short distance, so its
-                // bisection loop never converges and crashes a Cesium worker
-                // with "Too many properties to enumerate". Geodesic doesn't
-                // have that pathology.
+                // Must be GEODESIC, overriding GeoJsonDataSource's RHUMB
+                // default. Rhumb subdivision measures the wraparound edge of an
+                // antimeridian-crossing country (Russia, Fiji, the US via the
+                // Aleutians) as ~360deg wide instead of the true short
+                // distance, so its bisection loop never converges and crashes a
+                // Cesium geometry worker with "Too many properties to
+                // enumerate".
                 entity.polygon.arcType = new Cesium.ConstantProperty(
                   Cesium.ArcType.GEODESIC,
                 );
@@ -596,44 +1123,159 @@ export function Globe() {
           await viewer.dataSources.add(countries);
           if (cancelled) return;
           countriesRef.current = countries;
+
+          const bordersSource = new Cesium.CustomDataSource("borders");
+          bordersByCountryRef.current = buildCountryBorders(
+            countries,
+            bordersSource,
+            viewer.scene.globe.ellipsoid,
+          );
+          await viewer.dataSources.add(bordersSource);
+          if (cancelled) return;
+          bordersDataSourceRef.current = bordersSource;
         } catch (error) {
           console.error(
             `Failed to load country outlines from ${COUNTRY_GEOJSON_SOURCE}`,
             error,
           );
           countriesRef.current = null;
+          bordersDataSourceRef.current = null;
+          bordersByCountryRef.current = new Map();
         }
 
-        // Click handler for pads, agencies, and countries. Captured as a
-        // local const (rather than `viewer!` inside the closure) since
-        // TS can't carry the outer null-check's narrowing into a callback
-        // that might run long after this synchronous setup.
+        // Click handler for pad and agency markers. The viewer is captured as a
+        // local const (rather than `viewer!` inside the closure) because TS
+        // cannot carry the outer null-check's narrowing into a callback that
+        // runs long after this synchronous setup.
         const clickViewer = viewer;
         handler = new Cesium.ScreenSpaceEventHandler(clickViewer.scene.canvas);
         handler.setInputAction(
           (movement: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
-            const pickedObject = clickViewer.scene.pick(movement.position);
-            if (Cesium.defined(pickedObject) && pickedObject.id) {
-              const entity = pickedObject.id;
-              const entityType = entity.properties?.type?.getValue();
+            // scene.pick() reads the camera's direction/up/right getters, which
+            // recompute lazily and throw the same "normalized result is not a
+            // number" DeveloperError as a bad flyTo when the camera's transform
+            // is degenerate. Every further pick then throws until the camera is
+            // forced back to a valid state, so recover here rather than letting
+            // an ordinary click crash the whole Globe component.
+            try {
+              // Same reader the hover handler uses, so the two can never
+              // disagree about what counts as a pad or an agency.
+              const target = hoverTargetFromPick(
+                clickViewer.scene.pick(movement.position),
+              );
 
-              if (entityType === "pad") {
-                const padId = entity.properties?.padId?.getValue();
-                // Flying the camera happens in the selectedPad effect below,
-                // which this also feeds - a bare globe click and a sidebar
-                // pad selection both end up in exactly one place, instead of
-                // each having its own flyTo that can fire at once.
-                if (padId) useLaunchStore.getState().focusPad(padId);
-              } else if (entityType === "agency") {
-                const agencyId = entity.properties?.agencyId?.getValue();
-                if (agencyId) {
-                  useLaunchStore.getState().focusAgency(agencyId);
-                }
+              if (target?.kind === "pad") {
+                // Flying is the camera effect's job. A globe click and a
+                // sidebar pad selection both go through the store, so exactly
+                // one place issues the flight.
+                useLaunchStore.getState().focusPad(target.id);
+              } else if (target?.kind === "agency") {
+                useLaunchStore.getState().focusAgency(target.id);
               }
+            } catch (error) {
+              console.error(
+                "Globe click handler: scene.pick threw, recovering camera",
+                error,
+              );
+              recoverCamera(clickViewer);
             }
           },
           Cesium.ScreenSpaceEventType.LEFT_CLICK,
         );
+
+        // Hover, which is what tells the user a marker is a target at all.
+        //
+        // pickAsync rather than pick (CesiumJS 1.136+): MOUSE_MOVE fires on
+        // every pointer move, and a synchronous pick stalls the GPU pipeline
+        // each time to read back the pick buffer. This yields and resolves on
+        // a later frame instead, which is why the generation counter below is
+        // needed to drop results that arrive out of order.
+        handler.setInputAction(
+          (movement: Cesium.ScreenSpaceEventHandler.MotionEvent) => {
+            const generation = (hoverGenerationRef.current += 1);
+            const position = Cesium.Cartesian2.clone(movement.endPosition);
+
+            // pickAsync reads the camera, so it can throw the same
+            // degenerate-camera DeveloperError as the click handler above.
+            let pending: Promise<object | undefined>;
+            try {
+              pending = clickViewer.scene.pickAsync(position);
+              // pickAsync resolves off a GPU fence that Cesium polls once per
+              // render-loop tick and gives up on after ten of them. The fence
+              // only signals once the GL command queue has actually been
+              // flushed by a frame, and with `requestRenderMode` on, the scene
+              // can sit rendering nothing at all after the pick is issued —
+              // so without this the request reliably times out while the
+              // pointer is still. Asking for one frame is what makes the async
+              // path resolve rather than fail.
+              clickViewer.scene.requestRender();
+            } catch (error) {
+              console.error(
+                "Globe hover handler: scene.pickAsync threw, recovering camera",
+                error,
+              );
+              recoverCamera(clickViewer);
+              return;
+            }
+
+            pending
+              .then((picked) => {
+                if (clickViewer.isDestroyed()) return;
+                // A newer move has already been issued; this answer is stale.
+                if (hoverGenerationRef.current !== generation) return;
+                applyHover(hoverTargetFromPick(picked));
+              })
+              .catch((error: unknown) => {
+                if (clickViewer.isDestroyed()) return;
+                if (hoverGenerationRef.current !== generation) return;
+
+                // pickAsync is an `async` function, so a degenerate camera
+                // arrives here as a rejection rather than as the synchronous
+                // throw the click handler above catches. Retrying such a pick
+                // synchronously would raise the identical error, once per
+                // pointer move, so ask the camera first — cameraIsUsable reads
+                // only the plain fields and cannot throw.
+                if (!cameraIsUsable(clickViewer)) {
+                  console.error(
+                    "Globe hover handler: pick failed on a degenerate camera, recovering",
+                    error,
+                  );
+                  recoverCamera(clickViewer);
+                  applyHover(null);
+                  return;
+                }
+
+                // The camera is fine, so this was the async request itself
+                // giving up — read it synchronously instead rather than leave
+                // the hover stuck on whatever was last under the pointer. This
+                // stalls the pipeline, which is the whole thing pickAsync
+                // exists to avoid, but only after the async path has failed.
+                try {
+                  applyHover(
+                    hoverTargetFromPick(clickViewer.scene.pick(position)),
+                  );
+                } catch (fallbackError) {
+                  console.error(
+                    "Globe hover handler: fallback pick threw, recovering camera",
+                    fallbackError,
+                  );
+                  recoverCamera(clickViewer);
+                }
+              });
+          },
+          Cesium.ScreenSpaceEventType.MOUSE_MOVE,
+        );
+
+        // MOUSE_MOVE never reports the pointer leaving the canvas, so without
+        // this a marker hovered on the way out stays lit indefinitely.
+        const canvas = clickViewer.scene.canvas;
+        const onPointerLeave = () => {
+          hoverGenerationRef.current += 1;
+          applyHover(null);
+        };
+        canvas.addEventListener("pointerleave", onPointerLeave);
+        removePointerLeaveListener = () =>
+          canvas.removeEventListener("pointerleave", onPointerLeave);
 
         if (cancelled) return;
         viewerRef.current = viewer;
@@ -651,6 +1293,10 @@ export function Globe() {
 
     return () => {
       cancelled = true;
+      removePointerLeaveListener?.();
+      removePointerLeaveListener = null;
+      removeCameraChangedListener?.();
+      removeCameraChangedListener = null;
       if (handler && !handler.isDestroyed()) {
         handler.destroy();
         handlerRef.current = null;
@@ -660,59 +1306,240 @@ export function Globe() {
         viewerRef.current = null;
       }
       countriesRef.current = null;
+      bordersDataSourceRef.current = null;
+      bordersByCountryRef.current = new Map();
       padsDataSourceRef.current = null;
       agenciesDataSourceRef.current = null;
       overlayDataSourceRef.current = null;
+      hoverRef.current = null;
       setViewerReady(false);
     };
-  }, [isReady]);
+  }, [isReady, applyHover]);
 
-  // Shared by the Reset view control and the mode-change effect below, so
-  // both routes back to the overview behave identically.
+  const flyToOverview = useCallback(
+    (options?: { onComplete?: () => void; onCancel?: () => void }) => {
+      const viewer = viewerRef.current;
+      if (!viewer) return;
+
+      // No maximumHeight here (unlike flyToPadFocus): this flight's destination
+      // is already at the full overview altitude, well above that cap.
+      //
+      // The destination is a fixed constant, so it cannot itself be non-finite,
+      // but camera.flyTo can still throw synchronously while computing the
+      // flight's initial heading from the *current* camera position.
+      // ensureCameraUsable repairs that up front so the flight animates instead
+      // of snapping; the catch is the backstop for anything it does not catch.
+      ensureCameraUsable(viewer);
+
+      try {
+        viewer.camera.flyTo({
+          destination: DEFAULT_CAMERA_DESTINATION,
+          orientation: NADIR_ORIENTATION,
+          duration: 1.5,
+          pitchAdjustHeight: FLYOVER_PITCH_ADJUST_HEIGHT,
+          complete: options?.onComplete,
+          cancel: options?.onCancel,
+        });
+      } catch (error) {
+        console.error(
+          "flyToOverview: camera.flyTo threw synchronously, recovering camera",
+          error,
+        );
+        recoverCamera(viewer);
+        options?.onCancel?.();
+      }
+    },
+    [],
+  );
+
+  // The Reset view control's handler. Deliberately takes no arguments: it is
+  // wired straight to an onClick, which would otherwise pass a MouseEvent into
+  // flyToOverview's options slot.
+  //
+  // Reset view means "back to the top", not just "point the camera outwards",
+  // so it clears the state that says "you are looking at a pad" as well as
+  // flying - otherwise the inset goes on describing a pad the camera is no
+  // longer near. resetSidebarView is the same clear a tab switch runs (see
+  // setGlobeMode), and clearing the sidebar is part of the reset rather than a
+  // side effect: the detail body reads from the selection but the breadcrumb
+  // reads from the view stack, so clearing one without the other shows a pad's
+  // name above a pads list.
   const resetView = useCallback(() => {
-    // No maximumHeight here (unlike flyToPadFocus): this flight's destination
-    // is already at the full overview altitude, well above that cap.
-    viewerRef.current?.camera.flyTo({
-      destination: DEFAULT_CAMERA_DESTINATION,
-      duration: 1.5,
-      pitchAdjustHeight: FLYOVER_PITCH_ADJUST_HEIGHT,
-    });
-  }, []);
+    useLaunchStore.getState().resetSidebarView();
+    // Explicit, though the camera effect's overview branch would reach it a
+    // pass later: the inset should go on the same commit as the click.
+    setFlownPadId(null);
+    flyToOverview();
+  }, [flyToOverview]);
 
-  // Fly back to the default overview whenever the globe mode (tab) changes.
-  // Skips the very first time viewerReady flips true, since the initial
-  // camera.setView already placed it there during viewer init.
-  const skippedInitialModeResetRef = useRef(false);
+  /**
+   * Fly to a pad, one flight at a time.
+   *
+   * Only pad targets get here: an overview intent never flies (see the camera
+   * effect below), so the overview is reached solely by asking for it through
+   * resetView.
+   *
+   * Starting a flyTo while another is mid-tween makes Cesium cancel the running
+   * tween, and doing that repeatedly - which is exactly what dragging the
+   * timeline scrubber produces, a new destination every time the resolved pad
+   * changes - leaves the camera's direction/up/right degenerate and makes the
+   * *next* flight throw before it starts. Holding the newest target until the
+   * current flight settles means no tween is ever interrupted and the camera
+   * still ends up where the user last asked.
+   */
+  const flyToPadTarget = useCallback(
+    (target: PadTarget) => {
+      const viewer = viewerRef.current;
+      if (!viewer) return;
+
+      if (isFlyingRef.current) {
+        pendingPadTargetRef.current = target;
+        return;
+      }
+
+      // Only this flight's own completion may settle it. recoverCamera calls
+      // cancelFlight, which can fire a previous flight's cancel callback while
+      // this one is being set up; without the generation check that stale
+      // callback would clear isFlyingRef underneath a flight that is actually
+      // in the air, and the next target would start a competing one.
+      const generation = (flightGenerationRef.current += 1);
+      const settle = () => {
+        if (flightGenerationRef.current !== generation) return;
+        isFlyingRef.current = false;
+        setFocusTarget(null);
+
+        const pending = pendingPadTargetRef.current;
+        if (pending) {
+          pendingPadTargetRef.current = null;
+          flyToPadTarget(pending);
+        }
+      };
+
+      const pad = padById.get(target.padId);
+      if (!pad) return;
+
+      setFocusTarget({
+        padName: target.padName,
+        agencyName: target.agencyName,
+      });
+      setFlownPadId(pad.id);
+      isFlyingRef.current = true;
+
+      flyToPadFocus(
+        viewer,
+        Cesium.Cartesian3.fromDegrees(
+          pad.longitude,
+          pad.latitude,
+          FOCUS_ALTITUDE_METRES,
+        ),
+        { onComplete: settle, onCancel: settle },
+      );
+    },
+    [padById],
+  );
+
+  /**
+   * The globe's only camera driver.
+   *
+   * Every source that can move the camera (timeline follow, selected rocket,
+   * selected pad, selected launch) is resolved into one intent here, and that
+   * intent is compared against the last one actually flown, so a state change
+   * resolving to the same pad issues no flight at all. That is what stops two
+   * sources flying competing flights to the same pad and clearing each other's
+   * focus card - a timeline step, for instance, sets `timelineDate` *and*
+   * `selectedLaunch`.
+   *
+   * The decision itself lives in `cameraIntent.ts` as pure functions so it can
+   * be tested without a Cesium viewer; everything here is the flying.
+   */
   useEffect(() => {
     if (!viewerReady || !viewerRef.current) return;
 
-    if (!skippedInitialModeResetRef.current) {
-      skippedInitialModeResetRef.current = true;
+    const candidates = resolveCameraCandidates({
+      globeMode,
+      selectedLaunch,
+      selectedPad,
+      selectedRocket,
+      timelineEnabled,
+      timelineLaunches: timelineLaunchesForGlobe,
+      launches,
+      padById,
+      agencyById,
+    });
+
+    focusPriorityRef.current = nextFocusPriority(
+      lastCandidatesRef.current,
+      candidates,
+      focusPriorityRef.current,
+    );
+    lastCandidatesRef.current = candidates;
+
+    const intent = pickCameraIntent(
+      candidates,
+      focusPriorityRef.current,
+      globeMode,
+    );
+
+    if (cameraIntentsEqual(intent, lastCameraIntentRef.current)) return;
+
+    lastCameraIntentRef.current = intent;
+
+    if (intent.kind === "overview") {
+      // An overview intent never flies. Changing tab changes what the globe is
+      // *about*, not where it is pointed, and nothing being selected is also
+      // what "the user just went back up the sidebar stack" looks like - both
+      // leave the camera exactly where it is. The overview is reached only by
+      // asking for it, via the Reset view control (resetView -> flyToOverview).
+      setFocusTarget(null);
+      // Nothing is focused any more, so the last flown pad stops standing in
+      // for a selection and the inset goes away with it.
+      setFlownPadId(null);
       return;
     }
 
-    resetView();
-  }, [globeMode, viewerReady, resetView]);
+    flyToPadTarget(intent);
+  }, [
+    viewerReady,
+    globeMode,
+    selectedLaunch,
+    selectedPad,
+    selectedRocket,
+    timelineEnabled,
+    timelineLaunchesForGlobe,
+    launches,
+    padById,
+    agencyById,
+    flyToPadTarget,
+  ]);
 
   // Update country highlighting when in agencies mode
   useEffect(() => {
     if (!viewerReady || !countriesRef.current) return;
     const countries = countriesRef.current;
+    const bordersByCountry = bordersByCountryRef.current;
+    const time = Cesium.JulianDate.now();
 
-    // Outlines are the globe's only geography, so they stay on in every mode —
-    // this effect toggles the *fill* only.
+    // Every path below mutates the colour inside each country's existing
+    // material property rather than assigning a new one - see
+    // applyMaterialColor. Borders are the globe's only geography, so they stay
+    // on in every mode; this effect changes fills, and the border *tone* in
+    // agencies mode.
+    const restyle = (
+      entity: Cesium.Entity,
+      fill: Cesium.Color,
+      stroke: Cesium.Color,
+    ) => {
+      applyMaterialColor(entity.polygon?.material, fill, time);
+      for (const border of bordersByCountry.get(String(entity.id)) ?? []) {
+        applyMaterialColor(border.polyline?.material, stroke, time);
+      }
+    };
+
     if (globeMode !== "agencies") {
       countries.entities.values.forEach((entity) => {
-        if (entity.polygon) {
-          entity.polygon.material = new Cesium.ColorMaterialProperty(
-            GLOBE_BASE_COLOR,
-          );
-          entity.polygon.outline = new Cesium.ConstantProperty(true);
-          entity.polygon.outlineColor = new Cesium.ConstantProperty(
-            COUNTRY_STROKE,
-          );
-        }
+        if (entity.polygon) restyle(entity, GLOBE_BASE_COLOR, COUNTRY_STROKE);
       });
+      viewerRef.current?.scene.requestRender();
       return;
     }
 
@@ -725,34 +1552,11 @@ export function Globe() {
         const iso2 = readCountryCode(entity);
         if (!iso2) return;
 
-        const count = counts.get(iso2);
-
-        if (count && count > 0) {
-          const fill = getCountryFillColor(count);
-
-          entity.polygon.material = new Cesium.ColorMaterialProperty(fill);
-          entity.polygon.outline = new Cesium.ConstantProperty(true);
-          entity.polygon.outlineColor = new Cesium.ConstantProperty(
-            Cesium.Color.fromCssColorString("#ff9783").withAlpha(0.7),
-          );
-          entity.polygon.outlineWidth = new Cesium.ConstantProperty(1);
-
-          if (!entity.properties) {
-            entity.properties = new Cesium.PropertyBag();
-          }
-          if (!entity.properties.hasProperty("agencyCount")) {
-            entity.properties.addProperty("agencyCount", count);
-          } else {
-            entity.properties.agencyCount = count;
-          }
+        const count = counts.get(iso2) ?? 0;
+        if (count > 0) {
+          restyle(entity, getCountryFillColor(count), COUNTRY_ACTIVE_STROKE);
         } else {
-          entity.polygon.material = new Cesium.ColorMaterialProperty(
-            GLOBE_BASE_COLOR,
-          );
-          entity.polygon.outline = new Cesium.ConstantProperty(true);
-          entity.polygon.outlineColor = new Cesium.ConstantProperty(
-            COUNTRY_STROKE,
-          );
+          restyle(entity, GLOBE_BASE_COLOR, COUNTRY_STROKE);
         }
       } catch (error) {
         console.warn(
@@ -761,6 +1565,8 @@ export function Globe() {
         );
       }
     });
+
+    viewerRef.current?.scene.requestRender();
   }, [viewerReady, globeMode, agencies]);
 
   // Update pad or agency entities without rebuilding the entire viewer
@@ -771,23 +1577,40 @@ export function Globe() {
     const agenciesSource = agenciesDataSourceRef.current;
     if (!padsSource || !agenciesSource) return;
 
+    const hovered = hoverRef.current;
+    const hoveredEntityId = hovered ? entityIdForHoverTarget(hovered) : null;
+
     if (globeMode === "agencies") {
       if (padsSource.entities.values.length > 0) {
         padsSource.entities.removeAll();
       }
-      syncAgencies(agenciesSource, agencyPositions);
+      syncAgencies(agenciesSource, agencyPositions, hoveredEntityId);
     } else {
       if (agenciesSource.entities.values.length > 0) {
         agenciesSource.entities.removeAll();
       }
-      syncPads(padsSource, padsToShow, padCounts);
+      syncPads(padsSource, padsToShow, padCounts, hoveredEntityId);
+    }
+
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+
+    // A hovered marker can be filtered or moded out from under the pointer.
+    // Drop the hover rather than leaving a pointer cursor over nothing.
+    if (
+      hoveredEntityId &&
+      !padsSource.entities.getById(hoveredEntityId) &&
+      !agenciesSource.entities.getById(hoveredEntityId)
+    ) {
+      hoverRef.current = null;
+      hoverGenerationRef.current += 1;
+      setHoverCursor(viewer, false);
     }
 
     // New/changed entities need an initial visibility pass too, not just on
     // the next camera move.
-    if (viewerRef.current) {
-      updateMarkerVisibility(viewerRef.current, [padsSource, agenciesSource]);
-    }
+    updateMarkerVisibility(viewer, [padsSource, agenciesSource]);
+    viewer.scene.requestRender();
   }, [
     viewerReady,
     isLoading,
@@ -827,10 +1650,9 @@ export function Globe() {
           color: Cesium.Color.WHITE.withAlpha(0.95),
           outlineColor: Cesium.Color.BLACK.withAlpha(0.5),
           outlineWidth: 3,
-          // Safe unconditionally: updateMarkerVisibility already hides
-          // anything genuinely on the far side via entity.show, so a marker
-          // that reaches the GPU at all is meant to be fully visible - no
-          // more per-pixel slicing against the globe's own horizon.
+          // Safe unconditionally: updateMarkerVisibility hides anything
+          // genuinely on the far side via entity.show, so a marker that
+          // reaches the GPU at all is meant to be fully visible.
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         });
       }
@@ -876,6 +1698,8 @@ export function Globe() {
       const existing = overlay.entities.getById(timelineId);
       if (existing) overlay.entities.remove(existing);
     }
+
+    viewerRef.current?.scene.requestRender();
   }, [
     viewerReady,
     selectedLaunch,
@@ -886,183 +1710,26 @@ export function Globe() {
     timelineLaunchesForGlobe,
   ]);
 
-  // Camera follow during timeline - only on manual steps, not during auto-play
-  // This prevents camera overlap and blurriness during continuous playback
-  useEffect(() => {
-    if (
-      !viewerRef.current ||
-      !timelineEnabled ||
-      !timelineDate ||
-      globeMode !== "launches" ||
-      isTimelinePlaying // Don't move camera during auto-play
-    ) {
-      return;
-    }
+  // The pad the inset describes: whatever the selection points at, falling
+  // back to the pad the camera was last flown to (see flownPadId).
+  const insetPad = selectedLaunch?.pad_id
+    ? padById.get(selectedLaunch.pad_id)
+    : (selectedPad ??
+      (flownPadId === null ? null : padById.get(flownPadId)) ??
+      null);
 
-    // Only move camera if date changed significantly (manual step)
-    if (
-      lastTimelineDateRef.current &&
-      Math.abs(timelineDate.getTime() - lastTimelineDateRef.current.getTime()) <
-        1000
-    ) {
-      return;
-    }
-
-    lastTimelineDateRef.current = timelineDate;
-
-    const timelineLaunches = timelineLaunchesForGlobe;
-    if (timelineLaunches.length === 0) return;
-
-    const latest = timelineLaunches[timelineLaunches.length - 1];
-    if (!latest.pad_id) return;
-
-    const pad = padById.get(latest.pad_id);
-    if (!pad) return;
-
-    const viewer = viewerRef.current;
-
-    // Prevent multiple simultaneous flyTos
-    if (cameraFlyToRef.current) return;
-    cameraFlyToRef.current = true;
-
-    // Pad itself carries no agency_id - the launch flown from it does.
-    const agency = latest.agency_id
-      ? agencyById.get(latest.agency_id)
-      : undefined;
-    setFocusTarget({ padName: pad.name, agencyName: agency?.name ?? null });
-
-    flyToPadFocus(
-      viewer,
-      Cesium.Cartesian3.fromDegrees(
-        pad.longitude,
-        pad.latitude,
-        FOCUS_ALTITUDE_METRES,
-      ),
-      {
-        duration: 1.5,
-        onComplete: () => {
-          cameraFlyToRef.current = false;
-          setFocusTarget(null);
-        },
-        onCancel: () => {
-          cameraFlyToRef.current = false;
-          setFocusTarget(null);
-        },
-      },
-    );
-  }, [
-    timelineDate,
-    timelineEnabled,
-    isTimelinePlaying,
-    agencyById,
-    globeMode,
-    padById,
-    timelineLaunchesForGlobe,
-  ]);
-
-  // Fly to the pad a rocket has launched from most, when selected. Previously
-  // flew to the bounding-box centroid of *every* pad the rocket has ever used
-  // - for a rocket launched from geographically separated sites (Baikonur and
-  // Kourou, say), that centroid lands on an empty-ocean midpoint that isn't
-  // any real place, which reads as the flyover going somewhere random. Flying
-  // to an actual pad is always a real, meaningful destination.
-  useEffect(() => {
-    if (!viewerRef.current || !selectedRocket || globeMode !== "rockets")
-      return;
-
-    const viewer = viewerRef.current;
-    const rocketLaunches = getLaunchesForRocket(launches, selectedRocket.id);
-
-    const countsByPadId = new Map<number, number>();
-    for (const launch of rocketLaunches) {
-      if (!launch.pad_id) continue;
-      countsByPadId.set(
-        launch.pad_id,
-        (countsByPadId.get(launch.pad_id) ?? 0) + 1,
-      );
-    }
-
-    let topPadId: number | null = null;
-    let topCount = -1;
-    for (const [padId, count] of countsByPadId) {
-      if (count > topCount) {
-        topPadId = padId;
-        topCount = count;
-      }
-    }
-    if (topPadId === null) return;
-
-    const pad = padById.get(topPadId);
-    if (!pad) return;
-
-    flyToPadFocus(
-      viewer,
-      Cesium.Cartesian3.fromDegrees(
-        pad.longitude,
-        pad.latitude,
-        FOCUS_ALTITUDE_METRES,
-      ),
-    );
-  }, [selectedRocket, globeMode, padById, launches]);
-
-  // Fly to a pad when selected - both a bare globe click and a sidebar Pads
-  // tab selection land here (see the click handler above), so there is
-  // exactly one flyTo for "a pad got selected" instead of one per source.
-  // Previously nothing reacted to selectedPad from the sidebar at all, so
-  // selecting a pad there never moved the camera.
-  useEffect(() => {
-    if (!viewerRef.current || !selectedPad) return;
-
-    // Pad has no agency_id of its own (LL2 never sends one - a pad's
-    // operator is only known through its launches), so this can't show an
-    // agency line the way a launch-triggered focus can.
-    setFocusTarget({ padName: selectedPad.name, agencyName: null });
-
-    flyToPadFocus(
-      viewerRef.current,
-      Cesium.Cartesian3.fromDegrees(
-        selectedPad.longitude,
-        selectedPad.latitude,
-        FOCUS_ALTITUDE_METRES,
-      ),
-      {
-        onComplete: () => setFocusTarget(null),
-        onCancel: () => setFocusTarget(null),
-      },
-    );
-  }, [selectedPad]);
-
-  // Highlight selected launch. playTimeline()'s auto-advance also sets
-  // selectedLaunch on every step, so this is what flies the camera during
-  // playback too - the camera-follow effect above still skips auto-play
-  // (its own timelineDate trigger would otherwise fire a second, competing
-  // flyTo for the same destination on every step).
-  useEffect(() => {
-    if (!viewerRef.current || !selectedLaunch?.pad_id) return;
-
-    const viewer = viewerRef.current;
-    const pad = padById.get(selectedLaunch.pad_id);
-    if (!pad) return;
-
-    // Pad itself carries no agency_id - the launch flown from it does.
-    const agency = selectedLaunch.agency_id
-      ? agencyById.get(selectedLaunch.agency_id)
-      : undefined;
-    setFocusTarget({ padName: pad.name, agencyName: agency?.name ?? null });
-
-    flyToPadFocus(
-      viewer,
-      Cesium.Cartesian3.fromDegrees(
-        pad.longitude,
-        pad.latitude,
-        FOCUS_ALTITUDE_METRES,
-      ),
-      {
-        onComplete: () => setFocusTarget(null),
-        onCancel: () => setFocusTarget(null),
-      },
-    );
-  }, [selectedLaunch, padById, agencyById]);
+  // Reuses the store's histogram rather than a second implementation - it
+  // already fills gap years with zero, which is what makes a pad that stopped
+  // flying look different from one that never paused.
+  const insetHistory = useMemo(
+    () =>
+      insetPad
+        ? getLaunchYearHistogram(
+            launches.filter((launch) => launch.pad_id === insetPad.id),
+          )
+        : [],
+    [launches, insetPad],
+  );
 
   return (
     <div className="globe-container">
@@ -1084,15 +1751,15 @@ export function Globe() {
 
         {/* Close-up card for the selected launch's pad, including during
             timeline playback (selectedLaunch updates on every step), or for
-            a pad selected directly with no launch in context. */}
+            a pad selected directly with no launch in context. Falling back to
+            the pad the camera was flown to is what gives a rocket flyover an
+            inset: selecting a rocket names no pad in the store, so without it
+            the flight lands and nothing describes where. */}
         {showInset && (
           <PadInsetView
-            pad={
-              selectedLaunch?.pad_id
-                ? padById.get(selectedLaunch.pad_id)
-                : selectedPad
-            }
+            pad={insetPad}
             launch={selectedLaunch}
+            history={insetHistory}
           />
         )}
       </div>
@@ -1109,9 +1776,6 @@ export function Globe() {
 
 // ===== HELPER FUNCTIONS =====
 
-/**
- * Build a map of country code -> agency count
- */
 function getAgencyCountsByCountry(agencies: Agency[]): Map<string, number> {
   const map = new Map<string, number>();
 
@@ -1189,6 +1853,7 @@ function syncPads(
   dataSource: Cesium.CustomDataSource,
   pads: Pad[],
   padCounts: Map<number, number>,
+  hoveredEntityId: string | null,
 ) {
   const wanted = new Set<string>();
 
@@ -1201,8 +1866,9 @@ function syncPads(
 
     // During timeline playback this runs every tick since padCounts is a
     // fresh Map each time, but most individual pads' counts haven't
-    // actually changed - skip reconstructing PointGraphics/PropertyBag for
-    // those, rather than rebuilding every pad's style every tick.
+    // actually changed - skip restyling those, rather than rebuilding every
+    // pad's style every tick. It is also what lets a hovered pad keep its
+    // hover styling across a tick that did not touch it.
     if (existing) {
       const prevCount = existing.properties?.launchCount?.getValue();
       if (prevCount === launchCount) {
@@ -1210,7 +1876,6 @@ function syncPads(
       }
     }
 
-    const style = getPadStyle(launchCount);
     const entity = existing
       ? existing
       : dataSource.entities.add({ id: entityId });
@@ -1222,19 +1887,18 @@ function syncPads(
       MARKER_HEIGHT_METRES,
     );
     entity.position = new Cesium.ConstantPositionProperty(padPosition);
-    entity.point = new Cesium.PointGraphics({
-      pixelSize: style.pixelSize,
-      color: style.color,
-      outlineColor: style.outlineColor,
-      outlineWidth: style.outlineWidth,
-      disableDepthTestDistance: Number.POSITIVE_INFINITY,
-    });
     entity.properties = new Cesium.PropertyBag({
       type: "pad",
       padId: pad.id,
       padName: pad.name,
       launchCount,
     });
+    // Styled from the properties just written, so the hovered pad keeps its
+    // ring even on the tick its own count changes.
+    applyMarkerStyle(
+      entity,
+      markerStyleForEntity(entity, entityId === hoveredEntityId),
+    );
   }
 
   const toRemove = dataSource.entities.values.filter(
@@ -1246,6 +1910,7 @@ function syncPads(
 function syncAgencies(
   dataSource: Cesium.CustomDataSource,
   agencies: AgencyPosition[],
+  hoveredEntityId: string | null,
 ) {
   const wanted = new Set<string>();
 
@@ -1265,20 +1930,17 @@ function syncAgencies(
       MARKER_HEIGHT_METRES,
     );
     entity.position = new Cesium.ConstantPositionProperty(agencyPosition);
-    entity.point = new Cesium.PointGraphics({
-      pixelSize: 14,
-      color: Cesium.Color.WHITE.withAlpha(0.85),
-      outlineColor: Cesium.Color.BLACK.withAlpha(0.45),
-      outlineWidth: 2,
-      disableDepthTestDistance: Number.POSITIVE_INFINITY,
-    });
+    applyMarkerStyle(
+      entity,
+      entityId === hoveredEntityId
+        ? hoveredMarkerStyle(AGENCY_MARKER_STYLE)
+        : AGENCY_MARKER_STYLE,
+    );
     entity.label = new Cesium.LabelGraphics({
       text: agency.abbrev || agency.name,
-      // Was "13px Inter" - Inter isn't a font this app loads at all, so it
-      // silently fell back to the browser default sans-serif at a normal
-      // weight, reading thin and small next to the rest of the UI's Archivo
-      // 800 headings. Archivo is already self-hosted (theme.css) for exactly
-      // this reason.
+      // Archivo only: it is the single family this app self-hosts (theme.css),
+      // and naming anything else here falls back silently to the browser
+      // default sans, which reads thin and small next to the rest of the UI.
       font: "bold 15px Archivo, sans-serif",
       fillColor: Cesium.Color.WHITE.withAlpha(0.9),
       outlineColor: Cesium.Color.BLACK.withAlpha(0.6),
@@ -1312,33 +1974,10 @@ function syncAgencies(
   toRemove.forEach((entity) => dataSource.entities.remove(entity));
 }
 
-function getPadStyle(launchCount: number) {
-  const tier = tierFor(launchCount);
-
-  if (tier.fill === null) {
-    return {
-      pixelSize: tier.size,
-      color: Cesium.Color.TRANSPARENT,
-      outlineColor: Cesium.Color.fromCssColorString("#605d5d").withAlpha(0.9),
-      outlineWidth: 2,
-    };
-  }
-
-  return {
-    pixelSize: tier.size,
-    color: Cesium.Color.fromCssColorString(tier.fill).withAlpha(0.95),
-    outlineColor: Cesium.Color.fromCssColorString("#201e1d").withAlpha(0.85),
-    outlineWidth: 2,
-  };
-}
-
 /**
- * Country shading in agencies mode. Previously alpha-blended the accent
- * color over the globe's base color, which banded harshly once water and
- * land became different tones — solid fills from the same accent ramp
- * already used for pad markers (padTiers.ts) read as one system with
- * pad-activity shading instead of drifting from it, and don't depend on
- * whatever happens to be underneath.
+ * Country shading in agencies mode: solid fills from the same accent ramp the
+ * pad markers use (padTiers.ts), so country shading and pad-activity shading
+ * read as one system and neither depends on the tone underneath.
  */
 function getCountryFillColor(count: number): Cesium.Color {
   return Cesium.Color.fromCssColorString(agencyCountryTierFor(count).fill);

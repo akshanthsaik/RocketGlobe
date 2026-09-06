@@ -55,9 +55,6 @@ pnpm-debug.log*
 src-tauri/target/
 src-tauri/Cargo.lock
 
-# Cesium
-public/cesium/
-
 # Temp files
 *.tmp
 .temp/

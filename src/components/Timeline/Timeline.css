@@ -57,25 +57,10 @@
   min-width: 0;
 }
 
+/* Sizing only — the bars are YearHistogram's, shared with the pad inset. */
 .timeline-histogram {
-  display: flex;
-  align-items: flex-end;
-  gap: 1px;
   height: 58px;
   margin-bottom: 8px;
-}
-
-.timeline-bar {
-  flex: 1;
-  min-width: 0;
-  background: var(--color-neutral-800);
-  transition: background-color var(--transition-fast);
-}
-
-/* Years already scrubbed past take the accent, so the fill and the chart
-   tell the same story. */
-.timeline-bar.past {
-  background: var(--color-accent-700);
 }
 
 .timeline-scrubber {
@@ -233,11 +218,5 @@
 
   .timeline-histogram {
     height: 40px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .timeline-bar {
-    transition: none;
   }
 }

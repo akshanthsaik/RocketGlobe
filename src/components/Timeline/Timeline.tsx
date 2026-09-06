@@ -5,9 +5,11 @@ import {
   useLaunchStore,
   getTimelineLaunches,
   getLaunchYearHistogram,
+  peakLaunchYearCount,
 } from "../../store/launchStore";
 import { formatDateShort } from "../../lib/utils";
 import { Icon } from "../common/Icon";
+import { YearHistogram } from "../common/YearHistogram";
 import "./Timeline.css";
 
 const TIMELINE_SPEEDS = [1, 2] as const;
@@ -54,10 +56,8 @@ export function Timeline() {
 
   const histogram = useMemo(() => getLaunchYearHistogram(launches), [launches]);
 
-  const peakYear = useMemo(
-    () => histogram.reduce((max, bucket) => Math.max(max, bucket.count), 0),
-    [histogram],
-  );
+  // Only for the axis label - YearHistogram derives its own bar heights.
+  const peakYear = useMemo(() => peakLaunchYearCount(histogram), [histogram]);
 
   const getProgress = useCallback(() => {
     if (!timelineRange || !timelineDate) return 0;
@@ -174,22 +174,18 @@ export function Timeline() {
       <div className="timeline-track-group">
         {/* The scrubber doubles as a chart: bar height is launches that year,
             so the space race, the post-Shuttle lull and the current climb are
-            terrain you scrub across rather than an undifferentiated bar. */}
-        <div className="timeline-histogram" aria-hidden="true">
-          {histogram.map((bucket) => {
-            const height = peakYear > 0 ? (bucket.count / peakYear) * 100 : 0;
-            return (
-              <div
-                key={bucket.year}
-                className={`timeline-bar ${
-                  bucket.year <= currentYear ? "past" : ""
-                }`}
-                style={{ height: `${Math.max(height, 2)}%` }}
-                title={`${bucket.year}: ${bucket.count} launches`}
-              />
-            );
-          })}
-        </div>
+            terrain you scrub across rather than an undifferentiated bar.
+            Years already scrubbed past take the accent, so the fill and the
+            chart tell the same story. */}
+        <YearHistogram
+          className="timeline-histogram"
+          buckets={histogram}
+          fillFor={(bucket) =>
+            bucket.year <= currentYear
+              ? "var(--color-accent-700)"
+              : "var(--color-neutral-800)"
+          }
+        />
 
         <div
           ref={scrubberRef}

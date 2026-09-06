@@ -23,6 +23,11 @@ async def get_pads(
     if country_code:
         query = query.filter(Pad.country_code == country_code)
 
+    # Explicit total ordering so OFFSET/LIMIT paging is stable; without an
+    # ORDER BY, SQLite is free to return rows in any order and a paging client
+    # can see the same pad twice while missing another.
+    query = query.order_by(Pad.id)
+
     pads = query.offset(skip).limit(limit).all()
     return pads
 

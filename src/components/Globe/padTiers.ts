@@ -1,14 +1,11 @@
 // src/components/Globe/padTiers.ts
 
 /**
- * The pad-activity ramp.
+ * The pad-activity ramp, shared by the Cesium marker styling and the Legend so
+ * the swatches and the globe cannot drift apart.
  *
- * Shared by the Cesium marker styling and the Legend so the swatches and the
- * globe can never drift apart — they were previously two hand-kept lists.
- *
- * The last tier is deliberately *unfilled*. A never-flown pad used to be drawn
- * in near-white, which made the quietest thing on the globe read as the
- * loudest; it is now an outline with nothing inside it.
+ * The last tier is unfilled: a never-flown pad is an outline with nothing
+ * inside it, so the quietest thing on the globe does not read as the loudest.
  */
 export const PAD_TIERS = [
   { min: 101, label: "100 or more", fill: "#ff563c", size: 20 },
@@ -28,13 +25,12 @@ export function tierFor(launchCount: number): PadTier {
 }
 
 /**
- * Country shading in Agencies mode: how many agencies are headquartered in
- * that country. Reuses the same accent ramp as PAD_TIERS so agency-count
- * shading reads as one system with pad-activity shading, not a second,
- * unrelated color scale - but the buckets are its own, since "agencies in a
- * country" and "launches from a pad" are different quantities on different
- * scales. Shared between Globe.tsx's fill color and the Legend for the same
- * reason PAD_TIERS is: one list, not two that can drift apart.
+ * Country shading in Agencies mode: how many agencies are headquartered in that
+ * country. Shared by Globe.tsx's fill colour and the Legend.
+ *
+ * Reuses PAD_TIERS' accent colours so the two shadings read as one system, with
+ * its own buckets because agencies per country and launches per pad are
+ * different quantities on different scales.
  */
 export const AGENCY_COUNTRY_TIERS = [
   { min: 21, label: "20 or more", fill: "#ff563c" },

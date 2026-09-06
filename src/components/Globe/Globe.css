@@ -1,8 +1,7 @@
 /* =========================================================
    GLOBE PANE
-   The globe sits a step darker than the chrome so the canvas
-   reads as a well the app looks into, rather than another
-   panel beside the sidebar.
+   A step darker than the chrome, so the canvas reads as a
+   well the app looks into rather than another panel.
    ========================================================= */
 .globe-container {
   position: relative;
@@ -16,7 +15,7 @@
 /* =========================================================
    CESIUM CANVAS
    Cesium sizes its own container; these force it to fill the
-   pane instead, which is what lets the sidebar resize freely.
+   pane, which is what lets the sidebar resize freely.
    ========================================================= */
 .globe-container .cesium-viewer {
   position: absolute;
@@ -35,12 +34,21 @@
   transform: translateZ(0);
 }
 
+/* Set by the globe's hover handler while the pointer is over a pad or agency
+   marker. A class, not an inline style, so the drag cursor below can take
+   precedence at equal specificity. */
+.globe-container .cesium-viewer canvas.globe-hover-target {
+  cursor: pointer;
+}
+
+/* Must stay last: same specificity as the hover rule above, so source order is
+   what makes dragging a marker read as a drag rather than a click target. */
 .globe-container .cesium-viewer canvas:active {
   cursor: grabbing;
 }
 
-/* Cesium's credit bar. The data it credits (Natural Earth, public domain)
-   carries no attribution requirement now that no imagery is loaded. */
+/* Cesium's credit bar. The only data shown is Natural Earth, which is public
+   domain and carries no attribution requirement. */
 .globe-container .cesium-viewer-bottom,
 .globe-container .cesium-credit-logoContainer,
 .globe-container .cesium-credit-textContainer {

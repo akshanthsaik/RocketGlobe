@@ -125,7 +125,10 @@ async def _run(args: argparse.Namespace) -> None:
             if start_offset:
                 logger.info("%s: resuming from checkpoint offset %s", resource, start_offset)
             resource_started = time.monotonic()
-            count = await sync_fns[resource](client, db, start_offset=start_offset, on_page=on_page)
+            # The live sync bounds launches to a recent window; a seed snapshot
+            # must be the full historical collection, so opt out of that bound.
+            extra_kwargs = {"full_crawl": True} if resource == "launches" else {}
+            count = await sync_fns[resource](client, db, start_offset=start_offset, on_page=on_page, **extra_kwargs)
             logger.info(
                 "%s: done - %s records touched in %.1fs",
                 resource,

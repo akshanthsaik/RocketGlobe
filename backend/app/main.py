@@ -104,7 +104,7 @@ async def lifespan(app: FastAPI):
     logger.info("RocketGlobe Backend starting up...")
     logger.info("API Documentation available at: http://localhost:8000/docs")
     logger.info(
-        "LL2 config: page_limit=%s min_interval=%ss retries=%s max_wait=%ss max_duration=%ss launches_min_interval=%ss launches_retries=%s launches_max_wait=%ss launches_max_duration=%ss static_min_interval=%ss lookback_hours=%s partial_on_rate_limit=%s",
+        "LL2 config: page_limit=%s min_interval=%ss retries=%s max_wait=%ss max_duration=%ss launches_min_interval=%ss launches_retries=%s launches_max_wait=%ss launches_max_duration=%ss static_min_interval=%ss lookback_hours=%s launches_window_days=%s partial_on_rate_limit=%s",
         settings.LL2_SYNC_PAGE_LIMIT,
         settings.LL2_MIN_REQUEST_INTERVAL,
         settings.LL2_MAX_RETRIES,
@@ -116,6 +116,7 @@ async def lifespan(app: FastAPI):
         settings.LL2_LAUNCHES_MAX_REQUEST_DURATION,
         settings.LL2_STATIC_RESOURCES_MIN_INTERVAL,
         settings.LL2_EXISTING_DATA_LOOKBACK_HOURS,
+        settings.LL2_LAUNCHES_SYNC_WINDOW_DAYS,
         settings.LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT,
     )
     yield

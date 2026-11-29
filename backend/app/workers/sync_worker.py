@@ -539,8 +539,14 @@ async def sync_launches(
     run_id: Optional[str] = None,
     start_offset: int = 0,
     on_page: Optional[Callable[[str, Optional[int]], None]] = None,
+    full_crawl: bool = False,
 ) -> int:
-    """Incremental sync for launches using bulk upserts and prefetch of related objects."""
+    """Incremental sync for launches using bulk upserts and prefetch of related objects.
+
+    The live sync is bounded to a recent NET window (see below). Callers that
+    deliberately want the entire historical collection - the offline seed
+    snapshot builder - pass `full_crawl=True` to lift that bound.
+    """
     logger.info("Syncing launches (incremental)...")
     count = 0
     offset = start_offset
@@ -582,6 +588,19 @@ async def sync_launches(
 
     last_sync = None if start_offset else _resolve_incremental_baseline(db, "launches", Launch)
 
+    # Bound every live launches crawl to a recent NET window. LL2 caps pages at
+    # 100 and the anonymous tier only allows ~15 requests/hour, while the full
+    # launches collection is ~8k rows (~82 pages). The old baseline used
+    # `updated__gte`, but LL2 2.3.0 exposes that timestamp as `last_updated` and
+    # silently ignored the unknown filter - so the API returned the entire
+    # collection on every run and the sync could never finish. Restricting to
+    # recent/upcoming launches (what the globe actually shows) keeps a cold crawl
+    # to a handful of pages and leaves request budget for the static resources.
+    # `full_crawl` (seed snapshot builder) opts out of the bound on purpose.
+    window_start = (
+        None if full_crawl else datetime.now(timezone.utc) - timedelta(days=settings.LL2_LAUNCHES_SYNC_WINDOW_DAYS)
+    )
+
     max_seen_ts = None
 
     try:
@@ -594,8 +613,10 @@ async def sync_launches(
             )
 
             params = {"limit": limit, "offset": offset}
+            if window_start is not None:
+                params["net__gte"] = window_start.isoformat()
             if last_sync:
-                params["updated__gte"] = last_sync.isoformat()
+                params["last_updated__gte"] = last_sync.isoformat()
 
             data = await client.get_launches(params=params)
             results = data.get("results", [])
@@ -649,7 +670,12 @@ async def sync_launches(
                 if not item_id:
                     continue
 
-                updated_ts = _parse_ll2_date(item.get("updated") or item.get("modified"))
+                # LL2 2.3.0 names this `last_updated`; `updated`/`modified` are
+                # kept as fallbacks for older payloads. Reading the wrong key
+                # left this None, so the baseline never advanced and the
+                # `updated__gte` request filter (also ignored by LL2) was what
+                # made every run re-crawl the whole collection.
+                updated_ts = _parse_ll2_date(item.get("last_updated") or item.get("updated") or item.get("modified"))
                 if updated_ts:
                     if max_seen_ts is None or updated_ts > max_seen_ts:
                         max_seen_ts = updated_ts

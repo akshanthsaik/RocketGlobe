@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     LL2_LAUNCHES_MAX_REQUEST_DURATION: int = 1800
     LL2_STATIC_RESOURCES_MIN_INTERVAL: int = 86400
     LL2_EXISTING_DATA_LOOKBACK_HOURS: int = 24
+    # How far back a launches crawl reaches, by NET. LL2 caps pages at 100 and
+    # the anonymous tier only allows ~15 requests/hour, while the full launches
+    # collection is ~8k rows (~82 pages). Bounding to a recent window keeps a
+    # cold crawl to a handful of pages and still covers everything the globe
+    # renders (upcoming plus recent history).
+    LL2_LAUNCHES_SYNC_WINDOW_DAYS: int = 90
     LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT: bool = True
     SQL_ECHO: bool = False
     API_HOST: str = "127.0.0.1"

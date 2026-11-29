@@ -8,7 +8,7 @@ from app.main import app
 
 
 def _reset_active_sync_for_tests() -> None:
-    """Clear leftover runs/locks from dev DB so POST /admin/sync is not 409."""
+    """Clear leftover runs and locks so POST /admin/sync is not 409."""
     from app.db.session import SessionLocal
     from app.models import SyncRun, SyncState
 

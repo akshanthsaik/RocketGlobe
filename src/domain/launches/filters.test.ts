@@ -46,14 +46,14 @@ describe("getFilteredLaunches", () => {
       id: 1,
       name: "Falcon Mission",
       pad_id: 1,
-      status: "Go",
+      status_abbrev: "Go",
       net: future,
     }),
     launch({
       id: 2,
       name: "Ariane Mission",
       pad_id: 2,
-      status: "TBD",
+      status_abbrev: "TBD",
       net: future,
     }),
   ];
@@ -97,8 +97,18 @@ describe("getFilteredLaunches", () => {
     // Orbit describes the mission, so the same value has to select across
     // scheduling states rather than only within one bucket.
     const mixed: Launch[] = [
-      launch({ id: 1, status: "TBD", net: future, orbit: "Low Earth Orbit" }),
-      launch({ id: 2, status: "Success", net: past, orbit: "Low Earth Orbit" }),
+      launch({
+        id: 1,
+        status_abbrev: "TBD",
+        net: future,
+        orbit: "Low Earth Orbit",
+      }),
+      launch({
+        id: 2,
+        status_abbrev: "Success",
+        net: past,
+        orbit: "Low Earth Orbit",
+      }),
     ];
 
     for (const stage of ["upcoming", "previous"] as const) {
@@ -117,8 +127,8 @@ describe("getFilteredLaunches", () => {
 describe("getActiveLaunches", () => {
   it("picks the upcoming subset then applies filters", () => {
     const launches: Launch[] = [
-      launch({ id: 1, status: "TBD", net: future }),
-      launch({ id: 2, status: "Success", net: past }),
+      launch({ id: 1, status_abbrev: "TBD", net: future }),
+      launch({ id: 2, status_abbrev: "Success", net: past }),
     ];
     const result = getActiveLaunches({
       ...noFilters,

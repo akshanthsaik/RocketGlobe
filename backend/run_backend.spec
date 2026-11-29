@@ -5,7 +5,8 @@ a = Analysis(
     ['run_backend.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    # Migration scripts, applied at startup by app.db.migrate.
+    datas=[('alembic', 'alembic')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

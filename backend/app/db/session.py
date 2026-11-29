@@ -1,9 +1,7 @@
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-import app.models  # noqa: F401  (registers every model on Base.metadata for init_db)
 from app.core.config import settings
-from app.db.base import Base
 
 _is_sqlite = settings.DATABASE_URL.startswith("sqlite")
 
@@ -33,8 +31,3 @@ def get_db():
         yield db
     finally:
         db.close()
-
-
-def init_db():
-    Base.metadata.create_all(bind=engine)
-    print("Database tables created")

@@ -50,7 +50,7 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
 
       <div className="view-lede">
         <h3 className="view-name">{launch.name}</h3>
-        <StatusChip status={launch.status} large />
+        <StatusChip launch={launch} large />
       </div>
 
       {/* "NET" is the feed's jargon, so the label spells it out. */}

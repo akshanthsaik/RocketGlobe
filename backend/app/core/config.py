@@ -7,7 +7,10 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./rocketglobe.db"
     LL2_BASE_URL: str = "https://ll.thespacedevs.com/2.3.0"
-    LL2_SYNC_PAGE_LIMIT: int = 500
+    # Optional Patreon-tier key; raises the anonymous 15 requests/hour limit.
+    LL2_API_KEY: str = ""
+    # LL2 serves at most 100 rows per page; the client clamps anything larger.
+    LL2_SYNC_PAGE_LIMIT: int = 100
     LL2_MIN_REQUEST_INTERVAL: float = 2.0
     LL2_BASE_BACKOFF: float = 1.0
     LL2_MAX_BACKOFF: float = 60.0
@@ -18,7 +21,9 @@ class Settings(BaseSettings):
     LL2_LAUNCHES_MAX_RETRIES: int = 20
     LL2_LAUNCHES_MAX_WAIT_SECONDS: int = 300
     LL2_LAUNCHES_MAX_REQUEST_DURATION: int = 1800
-    LL2_STATIC_RESOURCES_MIN_INTERVAL: int = 86400
+    # Agencies, pads and rocket configs have no incremental filter, so a refresh
+    # re-reads them in full (~13 requests); launches carry what changes in between.
+    LL2_STATIC_RESOURCES_MIN_INTERVAL: int = 604800
     LL2_EXISTING_DATA_LOOKBACK_HOURS: int = 24
     # Bounds a live launches crawl by NET: the full collection is ~82 pages against an
     # anonymous quota of ~15 requests/hour, and the globe only renders recent/upcoming launches.

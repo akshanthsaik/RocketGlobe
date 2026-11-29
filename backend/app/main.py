@@ -8,8 +8,9 @@ from fastapi.responses import JSONResponse
 from app.api.routes import admin, api_router, health
 from app.core.config import settings
 from app.core.logging import configure_logging, log_effective_config
+from app.db.migrate import run_migrations
 from app.db.seed import seed_if_missing
-from app.db.session import SessionLocal, init_db
+from app.db.session import SessionLocal
 from app.services.sync.lock import SYNC_LOCK_TTL_SECONDS
 from app.services.sync.runs import recover_stale_sync_state
 
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     seed_if_missing()
-    init_db()
+    run_migrations()
 
     startup_db = SessionLocal()
     try:

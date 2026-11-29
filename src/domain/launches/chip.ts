@@ -1,7 +1,5 @@
-/**
- * Launch status as a short plain-English label. The raw feed string rides
- * along for the tooltip; `variant` picks the chip's colour treatment.
- */
+import type { Launch } from "../../api/types";
+
 type LaunchChipVariant =
   | "go"
   | "pending"
@@ -14,33 +12,32 @@ type LaunchChipVariant =
 interface LaunchChip {
   label: string;
   variant: LaunchChipVariant;
-  /** The feed's original status string, for `title`. Null when unrecorded. */
+  /** The feed's display name, for the tooltip. Null when unrecorded. */
   raw: string | null;
 }
 
-export function getLaunchChip(status?: string | null): LaunchChip {
-  if (!status) {
-    return { label: "Unrecorded", variant: "unknown", raw: null };
-  }
+/** Plain-English label and colour treatment per LL2 status abbreviation. */
+const CHIPS: Record<string, Omit<LaunchChip, "raw">> = {
+  Go: { label: "Go for launch", variant: "go" },
+  TBD: { label: "Date not fixed", variant: "pending" },
+  TBC: { label: "Date not fixed", variant: "pending" },
+  Hold: { label: "On hold", variant: "hold" },
+  "In Flight": { label: "In flight", variant: "go" },
+  Success: { label: "Flew", variant: "flew" },
+  Deployed: { label: "Payload deployed", variant: "flew" },
+  "Partial Failure": { label: "Flew, qualified", variant: "qualified" },
+  Failure: { label: "Lost", variant: "lost" },
+};
 
-  const s = status.toLowerCase();
+const UNRECORDED: Omit<LaunchChip, "raw"> = {
+  label: "Unrecorded",
+  variant: "unknown",
+};
 
-  // Order matters: "Success (Partial Failure)" contains all three of
-  // "success", "partial" and "failure", and reads as a qualified success.
-  if (s.includes("hold")) {
-    return { label: "On hold", variant: "hold", raw: status };
-  }
-  if (s.includes("partial")) {
-    return { label: "Flew, qualified", variant: "qualified", raw: status };
-  }
-  if (s.includes("failure") || s.includes("failed")) {
-    return { label: "Lost", variant: "lost", raw: status };
-  }
-  if (s.includes("success")) {
-    return { label: "Flew", variant: "flew", raw: status };
-  }
-  if (s.includes("go")) {
-    return { label: "Go for launch", variant: "go", raw: status };
-  }
-  return { label: "Date not fixed", variant: "pending", raw: status };
+export function getLaunchChip(
+  launch: Pick<Launch, "status" | "status_abbrev">,
+): LaunchChip {
+  const chip =
+    (launch.status_abbrev && CHIPS[launch.status_abbrev]) || UNRECORDED;
+  return { ...chip, raw: launch.status ?? null };
 }

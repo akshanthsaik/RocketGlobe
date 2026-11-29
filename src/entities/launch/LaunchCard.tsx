@@ -44,7 +44,7 @@ export function LaunchCard({
             <div className="launch-card-mission">{launch.mission_name}</div>
           )}
         </div>
-        <StatusChip status={launch.status} />
+        <StatusChip launch={launch} />
       </div>
 
       {meta.length > 0 && (

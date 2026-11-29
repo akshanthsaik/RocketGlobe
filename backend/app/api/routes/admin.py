@@ -195,8 +195,7 @@ async def get_sync_status(
 async def check_api_throttle(_: None = Depends(require_admin_access)):
     client = LL2Client()
     try:
-        response = await client.client.get(f"{client.base_url}/api-throttle/")
-        return {"status": "success", "throttle_info": response.json()}
+        return {"status": "success", "throttle_info": await client.get_throttle()}
     except Exception as e:
         logger.error("Failed to check throttle: %s", e)
         _raise_admin_error("Failed to fetch API throttle info")

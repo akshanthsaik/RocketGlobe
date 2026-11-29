@@ -4,47 +4,42 @@ import { byNetAsc, byNetDesc } from "./sort";
 /** The three tabs of the launch list. */
 export type LaunchStage = "upcoming" | "decided" | "previous";
 
-const UPCOMING_STATUSES: readonly string[] = [
-  "TBD",
-  "TBC",
-  "On Hold",
-  "To Be Confirmed",
-  "To Be Determined",
-];
-const DECIDED_STATUSES: readonly string[] = ["Go for Launch", "Go"];
+// LL2 status abbreviations (/config/launch_statuses/). Display names are not stable.
+const UPCOMING_STATUSES: readonly string[] = ["TBD", "TBC", "Hold"];
+const DECIDED_STATUSES: readonly string[] = ["Go"];
 const PREVIOUS_STATUSES: readonly string[] = [
   "Success",
   "Failure",
   "Partial Failure",
-  "Success (Partial Failure)",
+  "In Flight",
+  "Deployed",
 ];
+
+const hasStatus = (launch: Launch, statuses: readonly string[]) =>
+  Boolean(launch.status_abbrev && statuses.includes(launch.status_abbrev));
 
 export function isUpcomingLaunch(launch: Launch): boolean {
   if (!launch.net) return false;
   // Decided wins, so a future Go launch is not counted twice.
-  if (launch.status && DECIDED_STATUSES.includes(launch.status)) return false;
+  if (hasStatus(launch, DECIDED_STATUSES)) return false;
 
   if (new Date(launch.net) > new Date()) {
-    return !(launch.status && PREVIOUS_STATUSES.includes(launch.status));
+    return !hasStatus(launch, PREVIOUS_STATUSES);
   }
   // A slipped launch whose status still says it is coming.
-  return Boolean(launch.status && UPCOMING_STATUSES.includes(launch.status));
+  return hasStatus(launch, UPCOMING_STATUSES);
 }
 
 export function isDecidedLaunch(launch: Launch): boolean {
-  return Boolean(launch.status && DECIDED_STATUSES.includes(launch.status));
+  return hasStatus(launch, DECIDED_STATUSES);
 }
 
 export function isPreviousLaunch(launch: Launch): boolean {
-  const hasPreviousStatus = Boolean(
-    launch.status && PREVIOUS_STATUSES.includes(launch.status),
-  );
-  if (!launch.net) return hasPreviousStatus;
-
+  if (!launch.net) return hasStatus(launch, PREVIOUS_STATUSES);
   if (new Date(launch.net) <= new Date()) {
-    return !(launch.status && UPCOMING_STATUSES.includes(launch.status));
+    return !hasStatus(launch, UPCOMING_STATUSES);
   }
-  return hasPreviousStatus;
+  return hasStatus(launch, PREVIOUS_STATUSES);
 }
 
 export const getUpcomingLaunches = (launches: Launch[]) =>

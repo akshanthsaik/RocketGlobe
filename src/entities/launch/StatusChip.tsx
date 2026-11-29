@@ -1,14 +1,14 @@
+import type { Launch } from "../../api/types";
 import { getLaunchChip } from "../../domain/launches/chip";
 import "./StatusChip.css";
 
-export function StatusChip({
-  status,
-  large = false,
-}: {
-  status?: string | null;
+interface StatusChipProps {
+  launch: Pick<Launch, "status" | "status_abbrev">;
   large?: boolean;
-}) {
-  const chip = getLaunchChip(status);
+}
+
+export function StatusChip({ launch, large = false }: StatusChipProps) {
+  const chip = getLaunchChip(launch);
   return (
     <span
       className={`status-chip${large ? " large" : ""} chip-${chip.variant}`}

@@ -14,6 +14,16 @@ from .errors import LL2RateLimitError
 
 logger = logging.getLogger(__name__)
 
+# LL2 silently caps larger page sizes, so asking for more only hides the real size.
+MAX_PAGE_SIZE = 100
+
+
+def _headers() -> Dict[str, str]:
+    headers = {"User-Agent": "RocketGlobe desktop app (launch tracker)"}
+    if settings.LL2_API_KEY:
+        headers["Authorization"] = f"Token {settings.LL2_API_KEY}"
+    return headers
+
 
 class LL2Client:
     """Launch Library 2 API client with request spacing, retry and backoff."""
@@ -34,7 +44,7 @@ class LL2Client:
             self.base_url = raw_base_url
         else:
             self.base_url = f"{raw_base_url}/2.3.0"
-        self.client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+        self.client = httpx.AsyncClient(timeout=30.0, follow_redirects=True, headers=_headers())
         self._last_request_time = 0.0
         self._min_request_interval = (
             min_request_interval if min_request_interval is not None else settings.LL2_MIN_REQUEST_INTERVAL
@@ -223,7 +233,15 @@ class LL2Client:
         query = {"limit": limit, "offset": offset}
         if params:
             query.update(params)
+        query["limit"] = min(int(query["limit"]), MAX_PAGE_SIZE)
         return await self._request(endpoint, params=query)
+
+    async def get_throttle(self) -> Dict[str, Any]:
+        """Remaining quota. LL2 does not count this call against it, so it skips
+        request spacing and retries."""
+        response = await self.client.get(f"{self.base_url}/api-throttle/")
+        response.raise_for_status()
+        return response.json()
 
     async def get_agencies(
         self, limit: int = 1000, offset: int = 0, params: Optional[Dict[str, Any]] = None

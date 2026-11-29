@@ -11,7 +11,9 @@ class Launch(Base, TimestampMixin):
     ll2_id = Column(String(100), unique=True, index=True)  # UUID from LL2
     name = Column(String(500), nullable=False, index=True)
     image_url = Column(Text)
-    status = Column(String(50), index=True)  # Success, Failure, TBD, Go, etc.
+    status = Column(String(50), index=True)  # LL2 display name, e.g. "Launch Successful"
+    status_id = Column(Integer)  # LL2 /config/launch_statuses/ id
+    status_abbrev = Column(String(50), index=True)  # e.g. "Success", "TBD"
     net = Column(DateTime, index=True)  # No Earlier Than (launch time)
     window_end = Column(DateTime)
     window_start = Column(DateTime)

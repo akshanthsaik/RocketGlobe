@@ -93,7 +93,7 @@ flowchart TB
 
 - FastAPI app assembled in `backend/app/main.py`; routes in `backend/app/api/routes/`, admin access check in `backend/app/api/deps.py`.
 - SQLAlchemy ORM with synchronous sessions.
-- `init_db()` runs in app lifespan startup.
+- Startup seeds a missing DB from the snapshot, then runs `alembic upgrade head` (`backend/app/db/migrate.py`), so schema changes reach installed apps; an unversioned DB with tables is stamped at the baseline first.
 - LL2 sync in `backend/app/services/sync/`: one generic crawl (`crawl.py`) driven by a per-resource `ResourceSpec` (`resources.py`) and pure payload mappers (`mappers.py`); `runner.py` orchestrates a run.
 - Rate limiting and retry logic in `backend/app/services/ll2/client.py`.
 - Sync lock state is stored in `sync_state` and run/progress state is stored in `sync_runs`.
@@ -249,7 +249,8 @@ Environment variables override code defaults. Confirm effective values from back
 | -------------------------------------- | ----------------------------------- | ------------------------------------------------------------------ |
 | `DATABASE_URL`                         | none                                | SQLAlchemy DB URL                                                  |
 | `LL2_BASE_URL`                         | `https://ll.thespacedevs.com/2.3.0` | LL2 API root                                                       |
-| `LL2_SYNC_PAGE_LIMIT`                  | `500`                               | Page size used for LL2 sync requests                               |
+| `LL2_SYNC_PAGE_LIMIT`                  | `100`                               | Page size for LL2 sync requests (LL2 caps it at 100)               |
+| `LL2_API_KEY`                          | `""`                                | Optional LL2 Patreon key, sent as `Authorization: Token`           |
 | `LL2_MIN_REQUEST_INTERVAL`             | `2.0`                               | Minimum seconds between LL2 requests                               |
 | `LL2_BASE_BACKOFF`                     | `1.0`                               | Base backoff seconds                                               |
 | `LL2_MAX_BACKOFF`                      | `60.0`                              | Max backoff seconds                                                |
@@ -260,7 +261,7 @@ Environment variables override code defaults. Confirm effective values from back
 | `LL2_LAUNCHES_MAX_RETRIES`             | `20`                                | Launches-only max retries                                          |
 | `LL2_LAUNCHES_MAX_WAIT_SECONDS`        | `300`                               | Launches-only max allowed throttle wait                            |
 | `LL2_LAUNCHES_MAX_REQUEST_DURATION`    | `1800`                              | Launches-only max retry budget (seconds)                           |
-| `LL2_STATIC_RESOURCES_MIN_INTERVAL`    | `86400`                             | Skip agencies/pads/rockets sync if recently synced                 |
+| `LL2_STATIC_RESOURCES_MIN_INTERVAL`    | `604800`                            | Skip agencies/pads/rockets sync if recently synced                 |
 | `LL2_EXISTING_DATA_LOOKBACK_HOURS`     | `24`                                | Fallback incremental baseline window when sync state is missing    |
 | `LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT` | `True`                              | If true, sync completes as partial when LL2 rate-limits a resource |
 | `SQL_ECHO`                             | `False`                             | SQLAlchemy SQL echo                                                |
@@ -307,12 +308,7 @@ cd backend
 alembic upgrade head
 ```
 
-If you prefer SQLAlchemy metadata creation instead of migrations:
-
-```bash
-cd backend
-python -c "from app.db.session import init_db; init_db()"
-```
+The backend also does this itself on every start.
 
 **Backend only**
 
@@ -393,7 +389,7 @@ What `scripts/release-windows.ps1` does:
 - writes `backend/.env` and root `.env`
 - creates `backend/venv` if missing
 - installs backend dependencies
-- initializes schema via `init_db()`
+- migrates the build machine's backend DB via `run_migrations()`
 - installs frontend dependencies with `bun install --frozen-lockfile`
 - runs frontend type-check (`bun run check`) unless skipped
 - builds `run_backend.exe` via `backend/tools/build_backend_exe.ps1 -Force` and copies it to `src-tauri/resources/backend/run_backend.exe`

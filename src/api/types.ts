@@ -48,7 +48,11 @@ export interface Launch {
   id: number;
   ll2_id?: string | null;
   name: string;
+  /** LL2 display name, e.g. "Launch Successful". */
   status?: string | null;
+  status_id?: number | null;
+  /** LL2 abbreviation, e.g. "Success" or "TBD": the stable identifier. */
+  status_abbrev?: string | null;
   net?: string | null;
   image_url?: string | null;
   pad_id?: number | null;

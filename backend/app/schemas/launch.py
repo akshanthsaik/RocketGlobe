@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict
 class LaunchBase(BaseModel):
     name: str
     status: Optional[str] = None
+    status_id: Optional[int] = None
+    status_abbrev: Optional[str] = None
     net: Optional[datetime] = None
     image_url: Optional[str] = None
 

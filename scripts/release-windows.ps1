@@ -51,12 +51,12 @@ LL2_MAX_BACKOFF=60.0
 LL2_MAX_RETRIES=8
 LL2_MAX_WAIT_SECONDS=120
 LL2_MAX_REQUEST_DURATION=300
-LL2_SYNC_PAGE_LIMIT=500
+LL2_SYNC_PAGE_LIMIT=100
 LL2_LAUNCHES_MIN_REQUEST_INTERVAL=2.5
 LL2_LAUNCHES_MAX_RETRIES=20
 LL2_LAUNCHES_MAX_WAIT_SECONDS=300
 LL2_LAUNCHES_MAX_REQUEST_DURATION=1800
-LL2_STATIC_RESOURCES_MIN_INTERVAL=86400
+LL2_STATIC_RESOURCES_MIN_INTERVAL=604800
 LL2_EXISTING_DATA_LOOKBACK_HOURS=24
 LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT=true
 API_HOST=127.0.0.1
@@ -91,10 +91,10 @@ Assert-LastExitCode "pip install --upgrade pip"
 Assert-LastExitCode "pip install -r requirements.txt"
 
 if (-not $SkipBackendMigrate) {
-    Write-Step "Initializing backend schema"
+    Write-Step "Migrating backend schema"
     Push-Location $backendRoot
-    & $venvPython -c "from app.db.session import init_db; init_db()"
-    Assert-LastExitCode "init_db()"
+    & $venvPython -c "from app.db.migrate import run_migrations; run_migrations()"
+    Assert-LastExitCode "run_migrations()"
     Pop-Location
 }
 

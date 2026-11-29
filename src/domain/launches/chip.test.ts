@@ -1,61 +1,43 @@
 import { describe, it, expect } from "vitest";
 import { getLaunchChip } from "./chip";
 
+const chipFor = (status_abbrev: string | null, status = "Display name") =>
+  getLaunchChip({ status_abbrev, status });
+
 describe("getLaunchChip", () => {
-  it("reads a qualified success as qualified, not as success or loss", () => {
-    // "Success (Partial Failure)" contains all three of "success", "partial"
-    // and "failure". Precedence order in the mapping is what keeps this right.
-    const chip = getLaunchChip("Success (Partial Failure)");
-    expect(chip.variant).toBe("qualified");
-    expect(chip.label).toBe("Flew, qualified");
+  it.each([
+    ["Go", "go", "Go for launch"],
+    ["TBD", "pending", "Date not fixed"],
+    ["TBC", "pending", "Date not fixed"],
+    ["Hold", "hold", "On hold"],
+    ["In Flight", "go", "In flight"],
+    ["Success", "flew", "Flew"],
+    ["Deployed", "flew", "Payload deployed"],
+    ["Partial Failure", "qualified", "Flew, qualified"],
+    ["Failure", "lost", "Lost"],
+  ])("maps %s to the %s variant", (abbrev, variant, label) => {
+    expect(chipFor(abbrev)).toMatchObject({ variant, label });
   });
 
-  it("maps a plain partial failure to the same qualified variant", () => {
-    expect(getLaunchChip("Partial Failure").variant).toBe("qualified");
+  it("carries the display name through for the tooltip", () => {
+    expect(chipFor("Success", "Launch Successful").raw).toBe(
+      "Launch Successful",
+    );
   });
 
-  it("maps outright failure to lost", () => {
-    expect(getLaunchChip("Failure").variant).toBe("lost");
-    expect(getLaunchChip("Failure").label).toBe("Lost");
-  });
-
-  it("maps a clean success to the quiet flew variant", () => {
-    expect(getLaunchChip("Success").variant).toBe("flew");
-    expect(getLaunchChip("Success").label).toBe("Flew");
-  });
-
-  it("maps both Go spellings to the confirmed variant", () => {
-    expect(getLaunchChip("Go").variant).toBe("go");
-    expect(getLaunchChip("Go for Launch").variant).toBe("go");
-  });
-
-  it("prefers hold over everything else", () => {
-    expect(getLaunchChip("On Hold").variant).toBe("hold");
-  });
-
-  it("treats the to-be-determined family as pending", () => {
-    for (const status of [
-      "TBD",
-      "TBC",
-      "To Be Confirmed",
-      "To Be Determined",
-    ]) {
-      expect(getLaunchChip(status).variant).toBe("pending");
-    }
-  });
-
-  it("returns an unknown chip with no raw string when status is absent", () => {
-    expect(getLaunchChip(null)).toEqual({
+  it("is unrecorded without an abbreviation, whatever the name says", () => {
+    expect(chipFor(null, "Launch Successful")).toEqual({
       label: "Unrecorded",
       variant: "unknown",
-      raw: null,
+      raw: "Launch Successful",
     });
-    expect(getLaunchChip(undefined).variant).toBe("unknown");
   });
 
-  it("carries the feed's original string through for the tooltip", () => {
-    expect(getLaunchChip("Success (Partial Failure)").raw).toBe(
-      "Success (Partial Failure)",
-    );
+  it("is unrecorded for an abbreviation LL2 adds later", () => {
+    expect(chipFor("Scrubbed").variant).toBe("unknown");
+  });
+
+  it("has no tooltip when there is no display name either", () => {
+    expect(getLaunchChip({ status_abbrev: null, status: null }).raw).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ export type CameraIntent =
 /** The four things that can independently ask for the camera. */
 export type FocusSource = "launch" | "pad" | "rocket" | "timeline";
 
-export const FOCUS_SOURCES: readonly FocusSource[] = [
+const FOCUS_SOURCES: readonly FocusSource[] = [
   "launch",
   "pad",
   "rocket",
@@ -161,10 +161,7 @@ export function resolveCameraCandidates(
   return { launch, pad, rocket, timeline };
 }
 
-export function padTargetsEqual(
-  a: PadTarget | null,
-  b: PadTarget | null,
-): boolean {
+function padTargetsEqual(a: PadTarget | null, b: PadTarget | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return (

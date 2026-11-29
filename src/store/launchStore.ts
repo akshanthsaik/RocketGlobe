@@ -567,19 +567,10 @@ export const getTimelineLaunches = (launches: Launch[]): Launch[] =>
 
 export const getTimelineLaunchesForGlobe = (
   state: ActiveLaunchState,
-): Launch[] => {
-  let launches = getActiveLaunches(state);
-
-  if (state.timelineEnabled && state.timelineDate) {
-    launches = launches.filter(
-      (l) => l.net && new Date(l.net) <= state.timelineDate!,
-    );
-  }
-
-  return launches.sort(
+): Launch[] =>
+  getActiveLaunches(state).sort(
     (a, b) => new Date(a.net || 0).getTime() - new Date(b.net || 0).getTime(),
   );
-};
 
 export const useLaunchStore = create<LaunchStoreState>((set, get) => ({
   launches: [],

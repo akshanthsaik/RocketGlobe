@@ -240,7 +240,6 @@ Environment variables override code defaults. Confirm effective values from back
 | -------------------------------------- | ----------------------------------- | ------------------------------------------------------------------ |
 | `DATABASE_URL`                         | none                                | SQLAlchemy DB URL                                                  |
 | `LL2_BASE_URL`                         | `https://ll.thespacedevs.com/2.3.0` | LL2 API root                                                       |
-| `LL2_SYNC_INTERVAL`                    | `900`                               | Defined but not currently scheduled in code                        |
 | `LL2_SYNC_PAGE_LIMIT`                  | `500`                               | Page size used for LL2 sync requests                               |
 | `LL2_MIN_REQUEST_INTERVAL`             | `2.0`                               | Minimum seconds between LL2 requests                               |
 | `LL2_BASE_BACKOFF`                     | `1.0`                               | Base backoff seconds                                               |

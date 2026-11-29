@@ -74,11 +74,6 @@ fn assign_to_kill_on_close_job(child: &Child) {
     }
 }
 
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}!", name)
-}
-
 struct BackendState {
     backend: Mutex<Option<Child>>,
 }
@@ -272,7 +267,6 @@ pub fn run() {
             Ok(())
         })
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
                 let state = window.app_handle().state::<BackendState>();

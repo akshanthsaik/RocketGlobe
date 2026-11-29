@@ -155,148 +155,33 @@ export const LAUNCH_STATUS: {
   ],
 };
 
-class RocketGlobeAPI {
-  private baseURL: string;
-
-  constructor(baseURL: string = API_BASE_URL) {
-    this.baseURL = baseURL;
-  }
-
-  private async fetch<T>(endpoint: string): Promise<T> {
-    const url = `${this.baseURL}${endpoint}`;
-    return this.fetchAbsolute<T>(url);
-  }
-
-  private async fetchAbsolute<T>(url: string): Promise<T> {
-    try {
-      const response = await fetch(url, { method: "GET" });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(
-          `API Error ${response.status}: ${errorText || response.statusText}`,
-        );
-      }
-
-      return (await response.json()) as T;
-    } catch (error) {
-      if (error instanceof Error) {
-        throw error;
-      }
-      throw new Error(`Unknown error fetching ${url}`, { cause: error });
-    }
-  }
-
-  // Launches
-  async getLaunches(params?: {
-    skip?: number;
-    limit?: number;
-    status?: string;
-    agency_id?: number;
-    start_date?: string;
-    end_date?: string;
-  }): Promise<Launch[]> {
-    const query = new URLSearchParams();
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          query.append(key, String(value));
-        }
-      });
-    }
-    const endpoint = `/launches/${query.toString() ? `?${query}` : ""}`;
-    return this.fetch<Launch[]>(endpoint);
-  }
-
-  async getLaunch(id: number): Promise<Launch> {
-    return this.fetch<Launch>(`/launches/${id}`);
-  }
-
-  async getUpcomingLaunches(limit: number = 10): Promise<Launch[]> {
-    return this.fetch<Launch[]>(`/launches/upcoming/?limit=${limit}`);
-  }
-
-  // Pads
-  async getPads(params?: {
-    skip?: number;
-    limit?: number;
-    country_code?: string;
-  }): Promise<Pad[]> {
-    const query = new URLSearchParams();
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          query.append(key, String(value));
-        }
-      });
-    }
-    const endpoint = `/pads/${query.toString() ? `?${query}` : ""}`;
-    return this.fetch<Pad[]>(endpoint);
-  }
-
-  async getPad(id: number): Promise<Pad> {
-    return this.fetch<Pad>(`/pads/${id}`);
-  }
-
-  // Agencies
-  async getAgencies(params?: {
-    skip?: number;
-    limit?: number;
-    country_code?: string;
-    type?: string;
-    is_active?: boolean;
-  }): Promise<Agency[]> {
-    const query = new URLSearchParams();
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          query.append(key, String(value));
-        }
-      });
-    }
-    const endpoint = `/agencies/${query.toString() ? `?${query}` : ""}`;
-    return this.fetch<Agency[]>(endpoint);
-  }
-
-  async getAgency(id: number): Promise<Agency> {
-    return this.fetch<Agency>(`/agencies/${id}`);
-  }
-
-  // Rockets
-  async getRockets(params?: {
-    skip?: number;
-    limit?: number;
-    family?: string;
-    is_active?: boolean;
-  }): Promise<Rocket[]> {
-    const query = new URLSearchParams();
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          query.append(key, String(value));
-        }
-      });
-    }
-    const endpoint = `/rockets/${query.toString() ? `?${query}` : ""}`;
-    return this.fetch<Rocket[]>(endpoint);
-  }
-
-  async getRocket(id: number): Promise<Rocket> {
-    return this.fetch<Rocket>(`/rockets/${id}`);
-  }
-
-  async healthCheck(): Promise<{
-    status: string;
-    database?: string;
-    data?: unknown;
-  }> {
-    const url = `${API_ORIGIN}/health`;
-    return this.fetchAbsolute<{
-      status: string;
-      database?: string;
-      data?: unknown;
-    }>(url);
-  }
+interface PageParams {
+  skip: number;
+  limit: number;
 }
 
-export const api = new RocketGlobeAPI();
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, { method: "GET" });
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `API Error ${response.status}: ${errorText || response.statusText}`,
+    );
+  }
+  return (await response.json()) as T;
+}
+
+function getPage<T>(collection: string, { skip, limit }: PageParams) {
+  const query = new URLSearchParams({
+    skip: String(skip),
+    limit: String(limit),
+  });
+  return getJson<T[]>(`${API_BASE_URL}/${collection}/?${query}`);
+}
+
+export const api = {
+  getLaunches: (page: PageParams) => getPage<Launch>("launches", page),
+  getPads: (page: PageParams) => getPage<Pad>("pads", page),
+  getAgencies: (page: PageParams) => getPage<Agency>("agencies", page),
+  getRockets: (page: PageParams) => getPage<Rocket>("rockets", page),
+};

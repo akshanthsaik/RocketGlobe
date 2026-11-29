@@ -4,7 +4,6 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./rocketglobe.db"
     LL2_BASE_URL: str = "https://ll.thespacedevs.com/2.3.0"
-    LL2_SYNC_INTERVAL: int = 900
     LL2_SYNC_PAGE_LIMIT: int = 500
     LL2_MIN_REQUEST_INTERVAL: float = 2.0
     LL2_BASE_BACKOFF: float = 1.0

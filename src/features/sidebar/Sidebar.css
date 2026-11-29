@@ -1,0 +1,182 @@
+/* Docked panel to the left of the globe. Drag-resizable on
+   desktop, a full-width drawer on mobile.
+   
+   Only three things live inside it: the breadcrumb trail, the
+   active view, and the resize handle. Styles for a header,
+   title, close button and footer were carried here from an
+   earlier layout and matched no markup — they are gone. */
+.sidebar {
+  position: relative;
+  z-index: var(--z-sidebar);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--sidebar-width);
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
+  border-right: var(--rule-shell);
+}
+
+/* The navigation stack, one crumb per pushed view. Cross-links
+   between entity types can run deep, so crumbs truncate rather
+   than wrap the trail onto a second line. */
+.sidebar-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 10px var(--space-4);
+  background: var(--color-bg);
+  border-bottom: var(--rule-section);
+}
+
+.breadcrumb-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.breadcrumb-btn {
+  max-width: 160px;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-heading);
+  font-size: var(--type-kicker);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.breadcrumb-btn:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+/* The current view is the end of the trail, not a link. */
+.breadcrumb-btn.current {
+  color: var(--color-accent-400);
+  cursor: default;
+}
+
+.breadcrumb-btn:disabled {
+  opacity: 1;
+}
+
+.breadcrumb-separator {
+  color: var(--color-text-dim);
+  font-size: var(--type-kicker);
+}
+
+/* Each view manages its own scrolling, so the frame does not. */
+.sidebar-content {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Invisible until approached — a persistent divider would read
+   as another rule in a layout already built from rules. */
+.sidebar-resize-handle {
+  position: absolute;
+  right: -3px;
+  top: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 6px;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+.sidebar-resize-handle::before {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 40px;
+  background: var(--color-neutral-700);
+  opacity: 0;
+  transition:
+    opacity var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.sidebar-resize-handle:hover::before,
+.sidebar-resize-handle:active::before {
+  opacity: 1;
+}
+
+.sidebar-resize-handle:active::before {
+  background: var(--color-accent);
+}
+
+@media (max-width: 1023px) {
+  .sidebar {
+    width: var(--sidebar-width-tablet);
+  }
+}
+
+/* Mobile: a drawer over the globe, with a click-away backdrop. */
+@media (max-width: 767px) {
+  .sidebar {
+    position: fixed;
+    top: var(--header-height-mobile);
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100vw;
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-xl);
+    will-change: transform;
+    transition: transform var(--transition-base);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-sidebar) - 1);
+    background: var(--color-bg-overlay);
+    animation: fade-in var(--transition-fast);
+  }
+
+  .sidebar-backdrop.visible {
+    display: block;
+  }
+
+  .sidebar-breadcrumbs {
+    padding: 10px var(--space-3);
+  }
+
+  .breadcrumb-btn {
+    max-width: 120px;
+  }
+
+  .sidebar-resize-handle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+
+  .sidebar-backdrop {
+    animation: none;
+  }
+}

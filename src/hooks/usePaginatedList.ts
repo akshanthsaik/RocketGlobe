@@ -1,4 +1,3 @@
-// src/hooks/usePaginatedList.ts
 import { useCallback, useEffect, useState } from "react";
 import type { UIEvent } from "react";
 

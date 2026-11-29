@@ -1,10 +1,7 @@
-/* =========================================================
-   APP SHELL
-   Three rows: header, a strip that carries sync state, and the
+/* Three rows: header, a strip that carries sync state, and the
    working area. The middle row is `auto`, so it collapses to
    nothing when there is no strip to show and pushes the layout
-   down rather than covering it when there is.
-   ========================================================= */
+   down rather than covering it when there is. */
 .app {
   display: grid;
   grid-template-rows: var(--header-height) auto minmax(0, 1fr);
@@ -31,9 +28,6 @@
   grid-row: 3;
 }
 
-/* =========================================================
-   WORKING AREA
-   ========================================================= */
 /* Starts invisible and fades in once real content (not just the empty shell)
    is ready to show - StartupNotice/WelcomeScreen sit outside this element
    specifically so they stay visible immediately, unaffected by this. */
@@ -67,9 +61,6 @@
   min-height: 0;
 }
 
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
 @media (max-width: 767px) {
   .app {
     grid-template-rows: var(--header-height-mobile) auto minmax(0, 1fr);

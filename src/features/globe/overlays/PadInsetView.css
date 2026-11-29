@@ -1,0 +1,93 @@
+/* Bottom-right of the globe pane. */
+.globe-overlays .pad-inset-view {
+  position: absolute;
+  right: var(--overlay-gutter);
+  bottom: var(--overlay-gutter);
+  left: auto;
+  top: auto;
+  width: var(--inset-width);
+  background: var(--color-bg);
+  border: 2px solid var(--color-neutral-800);
+  pointer-events: auto;
+  z-index: var(--z-dropdown);
+}
+
+.inset-header {
+  padding: 10px 12px;
+  border-bottom: var(--rule-section);
+}
+
+.inset-kicker {
+  font-size: var(--type-kicker);
+  letter-spacing: var(--kicker-tracking);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.inset-title {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-extrabold);
+  font-size: var(--type-meta);
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inset-coords {
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-3);
+}
+
+/* This pad's launches per year. The bars are YearHistogram's, shared with the
+   Timeline scrubber; only their height and the surface behind them are set
+   here. */
+.inset-history {
+  padding: 10px 12px;
+  background: var(--color-bg-well);
+}
+
+.inset-history-bars {
+  height: 56px;
+}
+
+.inset-history-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.inset-activity {
+  padding: 8px 12px;
+  border-top: var(--rule-section);
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-3);
+}
+
+.inset-launch {
+  padding: 9px 12px;
+  border-top: var(--rule-section);
+  font-size: var(--type-micro);
+  color: var(--color-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .globe-overlays .pad-inset-view {
+    right: var(--space-3);
+    bottom: var(--space-3);
+    width: 188px;
+  }
+
+  .inset-history-bars {
+    height: 40px;
+  }
+}

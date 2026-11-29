@@ -1,13 +1,12 @@
-// src/App.tsx
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { useLaunchStore } from "./store/launchStore";
-import { Header } from "./components/Layout/Header";
-import { Sidebar } from "./components/Sidebar/Sidebar";
-import { Globe } from "./components/Globe/Globe";
-import { Timeline } from "./components/Timeline/Timeline";
-import { StartupNotice } from "./components/Layout/StartupNotice";
-import { WelcomeScreen } from "./components/Layout/WelcomeScreen";
+import { Globe } from "./features/globe/Globe";
+import { Header } from "./features/shell/Header";
+import { StartupNotice } from "./features/shell/StartupNotice";
+import { WelcomeScreen } from "./features/shell/WelcomeScreen";
+import { Sidebar } from "./features/sidebar/Sidebar";
+import { Timeline } from "./features/timeline/Timeline";
+import { useAppStore } from "./store";
 import "./App.css";
 
 const WELCOME_SEEN_KEY = "rocketglobe-welcome-seen";
@@ -34,12 +33,12 @@ function App() {
     setShowWelcome(false);
   };
 
-  const fetchAllData = useLaunchStore((state) => state.fetchAllData);
-  const isLoading = useLaunchStore((state) => state.isLoading);
-  const error = useLaunchStore((state) => state.error);
-  const lastRefresh = useLaunchStore((state) => state.lastRefresh);
-  const globeMode = useLaunchStore((state) => state.globeMode);
-  const timelineEnabled = useLaunchStore((state) => state.timelineEnabled);
+  const fetchAllData = useAppStore((state) => state.fetchAllData);
+  const isLoading = useAppStore((state) => state.isLoading);
+  const error = useAppStore((state) => state.error);
+  const lastRefresh = useAppStore((state) => state.lastRefresh);
+  const globeMode = useAppStore((state) => state.globeMode);
+  const timelineEnabled = useAppStore((state) => state.timelineEnabled);
   const showTimeline = globeMode === "launches" && timelineEnabled;
 
   useEffect(() => {

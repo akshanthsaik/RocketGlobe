@@ -1,0 +1,29 @@
+from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, Text
+from sqlalchemy.orm import relationship
+
+from app.db.base import Base, TimestampMixin
+
+
+class Rocket(Base, TimestampMixin):
+    __tablename__ = "rockets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ll2_id = Column(Integer, unique=True, index=True)
+    name = Column(Text, nullable=False, index=True)
+    family = Column(Text)
+    full_name = Column(Text)
+    variant = Column(Text)
+    description = Column(Text)
+
+    length = Column(Float)  # meters
+    diameter = Column(Float)  # meters
+    leo_capacity = Column(Integer)  # kg to LEO
+    gto_capacity = Column(Integer)  # kg to GTO
+    launch_mass = Column(Integer)  # kg
+    thrust = Column(Integer)  # kN
+
+    is_reusable = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
+
+    manufacturer_id = Column(Integer, ForeignKey("agencies.id"))
+    manufacturer = relationship("Agency", backref="rockets")

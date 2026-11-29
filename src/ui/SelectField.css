@@ -1,0 +1,43 @@
+.filter-field {
+  display: block;
+  min-width: 0;
+}
+
+.filter-field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--type-kicker);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.filter-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-neutral-800);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--type-meta);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.filter-select:hover {
+  border-color: var(--color-neutral-700);
+}
+
+/* A set filter is visibly armed, so an unexpected result count is traceable
+   to the control that caused it. */
+.filter-select.set {
+  border-color: var(--color-accent);
+  color: var(--color-accent-400);
+}
+
+.filter-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

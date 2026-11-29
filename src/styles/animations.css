@@ -1,13 +1,5 @@
-/* =========================================================
-   KEYFRAMES
-   Shared animations only. Anything used by exactly one
-   component lives in that component's stylesheet instead
-   (see `sync-pulse` in Header.css).
-
-   This file previously carried ten keyframes and a set of
-   `.animate-*` utility classes; eight of the keyframes and
-   every utility class had no consumer.
-   ========================================================= */
+/* Shared animations only. Anything used by exactly one component lives in
+   that component's stylesheet (see `sync-pulse` in Header.css). */
 
 /* Loading spinners — Globe viewer boot, header Refresh. */
 @keyframes spin {

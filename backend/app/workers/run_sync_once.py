@@ -12,21 +12,18 @@ import logging
 import sys
 from pathlib import Path
 
-from app.database import SessionLocal
-from app.services.sync_run import fail_sync_run
-from app.workers.sync_worker import sync_all
+from app.core.logging import LOG_FORMAT
+from app.db.session import SessionLocal
+from app.services.sync.runner import sync_all
+from app.services.sync.runs import fail_sync_run
 
-_LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 logger = logging.getLogger(__name__)
 
 
 def _configure_logging(run_id: str) -> None:
     """Always log to backend/logs/sync-<run_id>.log; mirror to stderr if it is a TTY."""
-    # cwd, not __file__: in a frozen build this module's __file__ resolves inside
-    # PyInstaller's onefile temp extraction dir, which is deleted when the
-    # process exits - the log would be written somewhere that vanishes
-    # immediately. _spawn_sync_subprocess sets this process's cwd to the real
-    # backend dir explicitly, so trust that instead.
+    # cwd, not __file__: frozen, __file__ is in PyInstaller's temp dir, deleted on exit.
+    # spawn_sync_subprocess sets cwd to the real backend dir.
     log_dir = Path.cwd() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"sync-{run_id}.log"
@@ -34,7 +31,7 @@ def _configure_logging(run_id: str) -> None:
     root = logging.getLogger()
     root.handlers.clear()
     root.setLevel(logging.INFO)
-    fmt = logging.Formatter(_LOG_FORMAT)
+    fmt = logging.Formatter(LOG_FORMAT)
 
     fh = logging.FileHandler(log_path, encoding="utf-8")
     fh.setFormatter(fmt)
@@ -48,7 +45,7 @@ def _configure_logging(run_id: str) -> None:
 
 def main() -> int:
     if len(sys.argv) < 2:
-        logging.basicConfig(level=logging.INFO, format=_LOG_FORMAT)
+        logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
         logging.getLogger(__name__).error("Missing run_id argument")
         return 2
     run_id = sys.argv[1]

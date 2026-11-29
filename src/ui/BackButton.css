@@ -1,0 +1,21 @@
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  background: transparent;
+  border: 2px solid var(--color-neutral-800);
+  border-radius: 0;
+  color: var(--color-text-3);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.back-btn:hover {
+  background: var(--color-surface);
+  border-color: var(--color-neutral-700);
+  color: var(--color-text);
+}

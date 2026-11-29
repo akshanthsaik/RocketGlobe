@@ -1,8 +1,5 @@
-// src/hooks/useEntityLaunchCounts.ts
 import { useMemo } from "react";
-import type { Launch } from "../lib/api";
-
-type LaunchForeignKey = "pad_id" | "rocket_id" | "agency_id";
+import type { Launch, LaunchForeignKey } from "../api/types";
 
 /** Number of launches per entity id, keyed by one of Launch's foreign keys. */
 export function useEntityLaunchCounts(

@@ -1,33 +1,26 @@
-// src/hooks/useEntityLaunches.ts
 import { useMemo } from "react";
-import type { Launch } from "../lib/api";
-
-type LaunchForeignKey = "pad_id" | "rocket_id" | "agency_id";
+import type { Launch, LaunchForeignKey } from "../api/types";
+import { byNetDesc } from "../domain/launches/sort";
 
 /**
- * All launches for one entity (a pad/rocket/agency), sorted newest-first and
- * split into upcoming vs. past relative to now. `now` is computed inside the
- * memo so the split is always consistent with the launches it was derived
- * from, rather than frozen at whatever `now` happened to be on first render.
+ * One entity's launches, newest first, split into upcoming and past. `now` is
+ * read inside the memo so the split matches the launches it came from.
  */
 export function useEntityLaunches(
   allLaunches: Launch[],
   entityId: number,
   key: LaunchForeignKey,
 ) {
-  const launches = useMemo(() => {
-    return allLaunches
-      .filter((l) => l[key] === entityId)
-      .sort(
-        (a, b) =>
-          new Date(b.net || 0).getTime() - new Date(a.net || 0).getTime(),
-      );
-  }, [allLaunches, entityId, key]);
+  const launches = useMemo(
+    () => allLaunches.filter((l) => l[key] === entityId).sort(byNetDesc),
+    [allLaunches, entityId, key],
+  );
 
   return useMemo(() => {
     const now = new Date();
     const upcomingLaunches: Launch[] = [];
     const pastLaunches: Launch[] = [];
+
     for (const launch of launches) {
       if (!launch.net) continue;
       if (new Date(launch.net) > now) {
@@ -36,6 +29,7 @@ export function useEntityLaunches(
         pastLaunches.push(launch);
       }
     }
+
     return { launches, upcomingLaunches, pastLaunches };
   }, [launches]);
 }

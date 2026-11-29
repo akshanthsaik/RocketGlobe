@@ -70,3 +70,6 @@ src-tauri/Cargo.lock
 
 # AI-assistant instructions - local dev aid only, not part of the public repo
 CLAUDE.md
+
+# Local house rules, imported by CLAUDE.md
+CODE_PRACTICES.md

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useEntityLaunchCounts } from "./useEntityLaunchCounts";
-import type { Launch } from "../lib/api";
+import type { Launch } from "../api/types";
 
 function launch(id: number, pad_id: number | null): Launch {
   return { id, name: `L${id}`, pad_id };

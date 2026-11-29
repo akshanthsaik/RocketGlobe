@@ -93,7 +93,7 @@ Assert-LastExitCode "pip install -r requirements.txt"
 if (-not $SkipBackendMigrate) {
     Write-Step "Initializing backend schema"
     Push-Location $backendRoot
-    & $venvPython -c "from app.database import init_db; init_db()"
+    & $venvPython -c "from app.db.session import init_db; init_db()"
     Assert-LastExitCode "init_db()"
     Pop-Location
 }

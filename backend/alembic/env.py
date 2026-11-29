@@ -9,9 +9,9 @@ from alembic import context
 # Add parent directory to path (so app.* imports work)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import settings
-from app.database import seed_if_missing
-from app.models.base import Base
+from app.core.config import settings
+from app.db.seed import seed_if_missing
+from app.models import Base  # via app.models so every model is registered on Base.metadata
 
 # Alembic Config object
 config = context.config

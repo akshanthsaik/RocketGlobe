@@ -1,0 +1,30 @@
+.result-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.result-count {
+  font-size: var(--type-meta);
+  color: var(--color-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.clear-filters-btn {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-accent-400);
+  font-family: inherit;
+  font-size: var(--type-meta);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.02em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.clear-filters-btn:hover {
+  color: var(--color-accent-300);
+}

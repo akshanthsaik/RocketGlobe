@@ -1,7 +1,7 @@
 """
 One-time full historical crawl of LL2 data into a standalone seed SQLite DB.
 
-This is NOT the per-user live sync (that stays fast-fail: see app/services/ll2_client.py
+This is NOT the per-user live sync (that stays fast-fail: see app/services/ll2/client.py
 and the LL2_LAUNCHES_MAX_WAIT_SECONDS-style budgets). This tool is the opposite on
 purpose - it's meant to be run by hand, unattended, for however long LL2's ~15
 req/hour anonymous quota makes a full crawl take (confirmed OK with The Space Devs
@@ -36,8 +36,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-from app.services.ll2_client import LL2Client  # noqa: E402
-from app.workers.sync_worker import sync_agencies, sync_launches, sync_pads, sync_rockets  # noqa: E402
+from app.services.ll2 import LL2Client  # noqa: E402
+from app.services.sync.crawl import sync_agencies, sync_launches, sync_pads, sync_rockets  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("build_seed_snapshot")

@@ -86,16 +86,16 @@ flowchart TB
 - API base URL is `VITE_API_BASE_URL` and defaults to `http://127.0.0.1:8000/api`.
 - Initial data bootstrap retries API reads (up to 8 attempts) to tolerate backend startup lag.
 - Dev server runs on `http://localhost:1420` in Tauri dev mode.
-- Shared cross-component logic (pagination, per-entity launch counts/splits, debounced search, overlay positioning) lives in `src/hooks/`.
-- ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest (`vitest.config.ts`) for unit tests, covering the store, the shared hooks, and extracted pure-logic modules (`padTiers.test.ts`, `syncStages.test.ts`, `lib/utils.test.ts`, and the globe's Cesium-free logic: `cameraIntent.test.ts`, `hoverTarget.test.ts`, `countryBorders.test.ts`, `markerStyle.test.ts`).
+- Layout (imports flow downward): `src/api/` (the only code that calls the backend), `src/domain/` (pure logic: launch stages, filters, schedule, history, formatting, sync stats), `src/store/` (one Zustand store from four slices), `src/hooks/`, `src/ui/` (design-system primitives), `src/entities/<kind>/` (each entity's list, detail view and registry module), `src/features/` (`sidebar`, `globe`, `timeline`, `sync`, `shell`).
+- ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest (`vitest.config.ts`) for unit tests, colocated as `*.test.ts`: the store's data loading, the shared hooks, everything in `src/domain/`, and the globe's Cesium-free logic (`camera/cameraIntent`, `interaction/hoverTarget`, `layers/countryBorders`, `markerStyle`, `padTiers`).
 
 **Backend**
 
-- FastAPI app in `backend/app/main.py`.
+- FastAPI app assembled in `backend/app/main.py`; routes in `backend/app/api/routes/`, admin access check in `backend/app/api/deps.py`.
 - SQLAlchemy ORM with synchronous sessions.
 - `init_db()` runs in app lifespan startup.
-- LL2 sync implemented in `backend/app/workers/sync_worker.py`.
-- Rate limiting and retry logic in `backend/app/services/ll2_client.py`.
+- LL2 sync in `backend/app/services/sync/`: one generic crawl (`crawl.py`) driven by a per-resource `ResourceSpec` (`resources.py`) and pure payload mappers (`mappers.py`); `runner.py` orchestrates a run.
+- Rate limiting and retry logic in `backend/app/services/ll2/client.py`.
 - Sync lock state is stored in `sync_state` and run/progress state is stored in `sync_runs`.
 - Startup and admin endpoints recover stale lock/run state before accepting new sync work.
 
@@ -103,8 +103,17 @@ flowchart TB
 
 - SQLite, stored as a single file (`DATABASE_URL=sqlite:///./rocketglobe.db` by default in dev). In packaged release builds it lives under the app's local data directory so each user's synced data persists across app updates.
 - Migrations exist under `backend/alembic/versions`. Alembic runs with `render_as_batch=True` on SQLite so future column changes go through the temp-table-rebuild path SQLite requires.
-- `seed_if_missing()` (`backend/app/database.py`) runs at backend startup and at the top of `alembic/env.py`: if the `DATABASE_URL` sqlite file doesn't exist yet, it's copied from the committed offline snapshot (`backend/seed_data/rocketglobe_seed.db`) rather than starting from an empty schema; a file that already exists is never touched. It runs in both dev and packaged builds, so a fresh install has real data without a live first sync (LL2's anonymous tier is ~15 requests/hour). The seed path (`_SEED_DB_PATH`) must resolve against the process's working directory, not `__file__`, which is meaningless inside a frozen PyInstaller exe.
+- `seed_if_missing()` (`backend/app/db/seed.py`) runs at backend startup and at the top of `alembic/env.py`: if the `DATABASE_URL` sqlite file doesn't exist yet, it's copied from the committed offline snapshot (`backend/seed_data/rocketglobe_seed.db`) rather than starting from an empty schema; a file that already exists is never touched. It runs in both dev and packaged builds, so a fresh install has real data without a live first sync (LL2's anonymous tier is ~15 requests/hour). The seed path (`_SEED_DB_PATH`) must resolve against the process's working directory, not `__file__`, which is meaningless inside a frozen PyInstaller exe.
 - `pads.latitude`/`pads.longitude` are plain floats; there is no PostGIS/geospatial extension in use.
+
+## Extension points
+
+Add features by registering them, not by editing switch statements:
+
+- **Entity kind** (e.g. astronauts): add `src/entities/<kind>/` with its list view, detail view and an `EntityModule`, then register it in `src/entities/registry.ts`. The sidebar, breadcrumbs, header navigation and globe stats read from the registry.
+- **Launch filter**: add a field to `LaunchFilters` and one entry to `LAUNCH_FILTERS` in `src/domain/launches/filters.ts`. The filter bar, active-filter count, list and globe markers all pick it up, because `getFilteredLaunches` is the single filtering implementation.
+- **LL2 resource**: add a mapper in `backend/app/services/sync/mappers.py` and a `ResourceSpec` in `backend/app/services/sync/resources.py`.
+- **Canvas colours** live in `src/features/globe/palette.ts` (WebGL cannot read CSS variables); everything else uses the tokens in `src/styles/theme.css`.
 
 ## Data Model (Backend)
 
@@ -265,13 +274,13 @@ Environment variables override code defaults. Confirm effective values from back
 | Variable            | Default                     | Purpose                |
 | ------------------- | --------------------------- | ---------------------- |
 | `VITE_API_BASE_URL` | `http://127.0.0.1:8000/api` | Base URL for API calls |
-| `VITE_ADMIN_TOKEN`  | unset                       | Sent as `X-Admin-Token` on admin calls via `adminFetch` (`src/lib/api.ts`); must match the backend's `ADMIN_TOKEN`. |
+| `VITE_ADMIN_TOKEN`  | unset                       | Sent as `X-Admin-Token` on admin calls via `adminFetch` (`src/api/http.ts`); must match the backend's `ADMIN_TOKEN`. |
 
 The globe renders without imagery tiles: a flat ground with country outlines
 drawn from GeoJSON, so no Cesium Ion token is required and the globe works
 with no network.
 
-`VITE_ADMIN_TOKEN` only reaches the backend if the process spawning it sees the same variable: Vite bakes it into the frontend bundle from `.env`, but `src-tauri` doesn't parse `.env` files, so export it in your shell before `bun run tauri dev` (dev) or before launching the installed app (release); `spawn_backend` in `lib.rs` forwards it as `ADMIN_TOKEN` identically in both modes. The release pipeline (`scripts/release-windows.ps1`) never sets it, so `ADMIN_TOKEN` protection is effectively dev-only unless done by hand.
+`VITE_ADMIN_TOKEN` only reaches the backend if the process spawning it sees the same variable: Vite bakes it into the frontend bundle from `.env`, but `src-tauri` doesn't parse `.env` files, so export it in your shell before `bun run tauri dev` (dev) or before launching the installed app (release); `spawn_backend` in `src-tauri/src/backend.rs` forwards it as `ADMIN_TOKEN` identically in both modes. The release pipeline (`scripts/release-windows.ps1`) never sets it, so `ADMIN_TOKEN` protection is effectively dev-only unless done by hand.
 
 **Tauri env vars**
 
@@ -302,7 +311,7 @@ If you prefer SQLAlchemy metadata creation instead of migrations:
 
 ```bash
 cd backend
-python -c "from app.database import init_db; init_db()"
+python -c "from app.db.session import init_db; init_db()"
 ```
 
 **Backend only**
@@ -354,7 +363,7 @@ Tauri bundle resources are configured in `src-tauri/tauri.conf.json` (object for
 Important behavior:
 
 - Debug build: Tauri starts backend via `backend/venv` Python + `uvicorn`. `DATABASE_URL` comes from `backend/.env`, defaulting to `sqlite:///./rocketglobe.db`.
-- Release build: Tauri starts bundled `run_backend.exe` with `DATABASE_URL` pointed at `<app_local_data_dir>/rocketglobe.db` (`resolve_release_database_url` in `lib.rs`), so each user's data persists across updates. `resolve_backend_dir()` resolves `resources/backend` under `BaseDirectory::Resource` in release; it must match the resource paths above exactly, or the app panics on launch with "Bundled backend executable not found".
+- Release build: Tauri starts bundled `run_backend.exe` with `DATABASE_URL` pointed at `<app_local_data_dir>/rocketglobe.db` (`resolve_release_database_url` in `src-tauri/src/backend.rs`), so each user's data persists across updates. `resolve_backend_dir()` resolves `resources/backend` under `BaseDirectory::Resource` in release; it must match the resource paths above exactly, or the app panics on launch with "Bundled backend executable not found".
 - `src-tauri/resources/` is gitignored, so those artifacts must exist locally before `tauri build`: `bun run release:windows` builds them (see Windows Release below); a bare `bun run tauri build` does not.
 - `tauri-plugin-single-instance` must be registered first in the builder chain (`lib.rs`). It makes a second launch focus the existing window; without it, a second launch during cold PyInstaller extraction spawns a second app + backend racing for port 8000.
 
@@ -364,7 +373,7 @@ Neither of these is exercised by `tauri dev`; both apply only to a packaged buil
 
 - **CORS** (`CORSMiddleware.allow_origins` in `backend/app/main.py`) must include `http://tauri.localhost`, the packaged Tauri v2 origin on Windows (not `tauri://localhost`). Miss it and requests from the packaged UI log a real `200` in the backend while the browser withholds the response from JS.
 - **CSP** (`app.security.csp` in `src-tauri/tauri.conf.json`) needs `'wasm-unsafe-eval'` and `blob:` in `script-src`, not just `worker-src`, for Cesium's geometry workers: they spawn under `worker-src`, but each then loads its code via `importScripts()` on a `blob:` URL, which `script-src` governs. With only `worker-src` granted, markers render and the globe's country outlines do not.
-- **`'unsafe-eval'` is not granted**, which depends on a build step. `Cesium.js` bundles Knockout 3.5.1, whose first statement is `var t = this || (0, eval)("this")`; under the release CSP that throws `EvalError` at the top of the file, leaving `window.Cesium` undefined and the window entirely blank. `scripts/patch-cesium-eval.mjs` rewrites that expression to `globalThis` (identical semantics) after `vite build` and is wired into the `build` script, so `tauri build` gets it too. It fails the build if the expression is missing or if Cesium's `new Function(` count changes, so a Cesium upgrade surfaces as a build error rather than a blank app. The surviving `new Function(` sites are unreachable here: two are embind glue for the draco/basis decoders (no models or 3D Tiles are loaded), one is Knockout's `JSON.parse` fallback, and one is Knockout's binding parser, which runs only for Cesium widgets carrying `data-bind` — every such widget is disabled in `Globe.tsx`'s `Viewer` options. Enabling one of those widgets, or loading a glTF model or tileset, requires restoring `'unsafe-eval'`.
+- **`'unsafe-eval'` is not granted**, which depends on a build step. `Cesium.js` bundles Knockout 3.5.1, whose first statement is `var t = this || (0, eval)("this")`; under the release CSP that throws `EvalError` at the top of the file, leaving `window.Cesium` undefined and the window entirely blank. `scripts/patch-cesium-eval.mjs` rewrites that expression to `globalThis` (identical semantics) after `vite build` and is wired into the `build` script, so `tauri build` gets it too. It fails the build if the expression is missing or if Cesium's `new Function(` count changes, so a Cesium upgrade surfaces as a build error rather than a blank app. The surviving `new Function(` sites are unreachable here: two are embind glue for the draco/basis decoders (no models or 3D Tiles are loaded), one is Knockout's `JSON.parse` fallback, and one is Knockout's binding parser, which runs only for Cesium widgets carrying `data-bind` — every such widget is disabled in `src/features/globe/viewer/createViewer.ts`. Enabling one of those widgets, or loading a glTF model or tileset, requires restoring `'unsafe-eval'`.
 - Debug either one in a packaged build via WebView2 remote debugging: launch the installed exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then attach to `http://127.0.0.1:9222/json` for CDP targets.
 
 ## Windows Release

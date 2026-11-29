@@ -1,6 +1,6 @@
 from sqlalchemy import Boolean, Column, DateTime, Integer, String
 
-from .base import Base
+from app.db.base import Base
 
 
 class SyncState(Base):
@@ -10,7 +10,6 @@ class SyncState(Base):
     resource = Column(String(128), unique=True, nullable=False, index=True)
     last_synced_at = Column(DateTime(timezone=True), nullable=True)
 
-    # Locking fields for preventing concurrent syncs
     is_locked = Column(Boolean, default=False, nullable=False)
     lock_owner = Column(String(256), nullable=True)
     locked_at = Column(DateTime(timezone=True), nullable=True)

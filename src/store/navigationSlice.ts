@@ -1,0 +1,119 @@
+import type { StateCreator } from "zustand";
+import type { Launch } from "../api/types";
+import {
+  EMPTY_SELECTION,
+  rootKindForMode,
+  rootViewForMode,
+  type GlobeMode,
+  type Selection,
+  type View,
+} from "../entities/kinds";
+import type { AppState } from "./index";
+
+/** Kinds looked up by id. Launches are selected as objects. */
+export type IndexedKind = "pad" | "rocket" | "agency";
+
+const INDEX_FOR_KIND = {
+  pad: "padById",
+  rocket: "rocketById",
+  agency: "agencyById",
+} as const;
+
+export interface NavigationSlice {
+  globeMode: GlobeMode;
+  sidebarViewStack: View[];
+  sidebarOpen: boolean;
+  selection: Selection;
+
+  /** Leaving launches mode also stops and hides the timeline. */
+  setGlobeMode: (mode: GlobeMode) => void;
+  pushSidebarView: (view: View) => void;
+  popSidebarView: () => void;
+  resetSidebarView: () => void;
+  toggleSidebar: () => void;
+
+  selectLaunch: (launch: Launch | null) => void;
+  /** Select an entity and open its detail view. Never changes globe mode. */
+  navigateTo: (kind: IndexedKind, id: number) => void;
+  /** Select an entity for the globe inset without touching the sidebar stack. */
+  focus: (kind: "pad" | "agency", id: number) => void;
+}
+
+export const createNavigationSlice: StateCreator<
+  AppState,
+  [],
+  [],
+  NavigationSlice
+> = (set, get) => ({
+  globeMode: "launches",
+  sidebarViewStack: [{ type: "launch-list" }],
+  sidebarOpen: true,
+  selection: EMPTY_SELECTION,
+
+  setGlobeMode: (mode) => {
+    if (mode !== "launches") {
+      get().pauseTimeline();
+      if (get().timelineEnabled) set({ timelineEnabled: false });
+    }
+    set({ globeMode: mode });
+    get().resetSidebarView();
+  },
+
+  pushSidebarView: (view) =>
+    set({ sidebarViewStack: [...get().sidebarViewStack, view] }),
+
+  popSidebarView: () => {
+    const { sidebarViewStack: stack, globeMode, selection } = get();
+
+    if (stack.length <= 1) {
+      set({
+        sidebarViewStack: [rootViewForMode(globeMode)],
+        selection: EMPTY_SELECTION,
+      });
+      return;
+    }
+
+    const next = stack.slice(0, -1);
+    const previous = next[next.length - 1];
+    const backAtRoot =
+      previous.type === "launch-list" ||
+      (previous.kind === rootKindForMode(globeMode) &&
+        !selection[previous.kind]);
+
+    set(
+      backAtRoot
+        ? { sidebarViewStack: next, selection: EMPTY_SELECTION }
+        : { sidebarViewStack: next },
+    );
+  },
+
+  resetSidebarView: () =>
+    set({
+      sidebarViewStack: [rootViewForMode(get().globeMode)],
+      selection: EMPTY_SELECTION,
+    }),
+
+  toggleSidebar: () => set({ sidebarOpen: !get().sidebarOpen }),
+
+  selectLaunch: (launch) => {
+    set({
+      selection: { ...get().selection, launch },
+      sidebarOpen: launch ? true : get().sidebarOpen,
+    });
+    if (launch) {
+      get().pushSidebarView({ type: "detail", kind: "launch", data: launch });
+    }
+  },
+
+  navigateTo: (kind, id) => {
+    const item = get()[INDEX_FOR_KIND[kind]].get(id);
+    if (!item) return;
+    set({ selection: { ...get().selection, [kind]: item }, sidebarOpen: true });
+    get().pushSidebarView({ type: "detail", kind, data: item } as View);
+  },
+
+  focus: (kind, id) => {
+    const item = get()[INDEX_FOR_KIND[kind]].get(id);
+    if (item) set({ selection: { ...get().selection, [kind]: item } });
+  },
+});

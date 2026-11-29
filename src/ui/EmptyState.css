@@ -1,0 +1,38 @@
+/* Left-aligned under a short accent rule. The copy should say an empty list
+   is a filter result, never a loading state. */
+.empty-state {
+  padding: 48px 24px;
+  text-align: left;
+}
+
+.empty-state-rule {
+  width: 28px;
+  height: 2px;
+  margin-bottom: 16px;
+  background: var(--color-accent);
+}
+
+.empty-state-title {
+  margin-bottom: 6px;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-extrabold);
+  font-size: var(--type-stat);
+  color: var(--color-text);
+}
+
+.empty-state-text {
+  max-width: 34ch;
+  font-size: var(--type-body);
+  line-height: 1.55;
+  color: var(--color-text-3);
+}
+
+.empty-state.in-section {
+  margin-top: 22px;
+  padding: 18px 0 0;
+  border-top: var(--rule-section);
+}
+
+.empty-state.in-section .empty-state-rule {
+  margin-bottom: 14px;
+}

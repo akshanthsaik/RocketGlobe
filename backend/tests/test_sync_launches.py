@@ -1,18 +1,14 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from helpers import QueryCounter
 
+from app.core.time import normalize_utc
 from app.models.agency import Agency
-from app.models.launch import Launch
 from app.models.pad import Pad
-from app.models.rockets import Rocket
+from app.models.rocket import Rocket
 from app.models.sync_state import SyncState
-from app.utils.query_counter import QueryCounter
-from app.utils.time import normalize_utc
-from app.workers.sync_worker import sync_launches
+from app.services.sync.crawl import sync_launches
 
 
 class MockClient:
@@ -20,8 +16,7 @@ class MockClient:
         self.pages = pages
         self.calls = 0
         self.params_seen = []
-        # sync_launches temporarily widens these rate-limit budgets on whatever
-        # client it's given, then restores them - a real LL2Client always has them.
+        # sync_launches temporarily widens and then restores these budgets on its client.
         self.min_request_interval = 0.0
         self.base_min_request_interval = 0.0
         self.max_retries = 1
@@ -36,23 +31,6 @@ class MockClient:
             page = {"results": [], "count": 0}
         self.calls += 1
         return page
-
-
-@pytest.fixture
-def in_memory_db():
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
-    # Create only tables we need
-    Agency.__table__.create(bind=engine, checkfirst=True)
-    Pad.__table__.create(bind=engine, checkfirst=True)
-    Rocket.__table__.create(bind=engine, checkfirst=True)
-    Launch.__table__.create(bind=engine, checkfirst=True)
-    SyncState.__table__.create(bind=engine, checkfirst=True)
-    Session = sessionmaker(bind=engine)
-    session = Session()
-    try:
-        yield session
-    finally:
-        session.close()
 
 
 def make_pages(n, prefix, updated_ts):

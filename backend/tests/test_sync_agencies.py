@@ -1,14 +1,9 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 from app.models.agency import Agency
-from app.models.base import Base
 from app.models.sync_state import SyncState
-from app.workers.sync_worker import sync_agencies
+from app.services.sync.crawl import sync_agencies
 
 
 class MockClient:
@@ -25,18 +20,6 @@ class MockClient:
             page = {"results": [], "count": 0}
         self.calls += 1
         return page
-
-
-@pytest.fixture
-def in_memory_db():
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine)
-    session = Session()
-    try:
-        yield session
-    finally:
-        session.close()
 
 
 def test_incremental_agency_sync(in_memory_db):

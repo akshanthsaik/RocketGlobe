@@ -9,7 +9,7 @@ from app.main import app
 
 def _reset_active_sync_for_tests() -> None:
     """Clear leftover runs/locks from dev DB so POST /admin/sync is not 409."""
-    from app.database import SessionLocal
+    from app.db.session import SessionLocal
     from app.models import SyncRun, SyncState
 
     db = SessionLocal()
@@ -32,7 +32,7 @@ def _reset_active_sync_for_tests() -> None:
 
 
 def test_is_pid_alive_current_process():
-    from app.services.sync_run import _is_pid_alive
+    from app.services.sync.runs import _is_pid_alive
 
     assert _is_pid_alive(os.getpid()) is True
     assert _is_pid_alive(-1) is False
@@ -42,14 +42,8 @@ def test_is_pid_alive_current_process():
 def test_trigger_sync_returns_202():
     _reset_active_sync_for_tests()
     client = TestClient(app)
-    # _spawn_sync_subprocess actually launches `python -m app.workers.run_sync_once`,
-    # which hits the real LL2 API in the background. Without mocking it, this test
-    # is only deterministic until LL2's ~15 req/hour anonymous limit is hit by that
-    # real subprocess - after which every subsequent run gets a real 429 regardless
-    # of whether this endpoint's own logic is correct. Mocking it keeps the test
-    # scoped to what it actually verifies: the endpoint's lock/cooldown checks and
-    # response shape, not a live network call.
-    with patch("app.main._spawn_sync_subprocess"):
+    # The real subprocess would sync against live LL2 and burn its ~15 requests/hour quota.
+    with patch("app.api.routes.admin.spawn_sync_subprocess"):
         resp = client.post("/admin/sync")
     # Should schedule background job and return 202 Accepted
     assert resp.status_code == 202
@@ -67,7 +61,7 @@ def test_sync_status_endpoint():
 
 
 def test_trigger_sync_conflict():
-    from app.database import SessionLocal
+    from app.db.session import SessionLocal
     from app.models.sync_state import SyncState
 
     db = SessionLocal()

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useEntityLaunches } from "./useEntityLaunches";
-import type { Launch } from "../lib/api";
+import type { Launch } from "../api/types";
 
 const future = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
 const past = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();

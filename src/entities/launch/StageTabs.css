@@ -1,0 +1,69 @@
+/* The gloss restates each stage in one word: "Decided" alone does not say
+   confirmed rather than concluded. */
+.tab-strip {
+  display: flex;
+  gap: 2px;
+}
+
+.tab-strip-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--color-surface);
+  border: 0;
+  border-top: 2px solid var(--color-neutral-800);
+  color: var(--color-text-3);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-top-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.tab-strip-btn:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.tab-strip-btn.active {
+  background: var(--color-surface-raised);
+  border-top-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.tab-strip-gloss {
+  display: block;
+  margin-bottom: 1px;
+  font-size: var(--type-kicker);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.tab-strip-btn.active .tab-strip-gloss {
+  color: var(--color-accent-400);
+}
+
+.tab-strip-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+}
+
+.tab-strip-label {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-extrabold);
+  font-size: var(--type-meta);
+}
+
+.tab-strip-count {
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.tab-strip-btn.active .tab-strip-count {
+  color: var(--color-accent-400);
+}

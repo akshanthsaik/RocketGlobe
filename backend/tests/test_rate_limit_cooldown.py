@@ -1,27 +1,10 @@
 from datetime import datetime, timezone
 
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from app.models.base import Base
 from app.models.sync_run import SyncRun
-from app.services.sync_run import (
+from app.services.sync.runs import (
     RATE_LIMIT_SANITY_CEILING_SECONDS,
     get_launch_rate_limit_cooldown_seconds,
 )
-
-
-@pytest.fixture
-def in_memory_db():
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine)
-    session = Session()
-    try:
-        yield session
-    finally:
-        session.close()
 
 
 def _make_run(db, run_id: str, launches_wait_seconds: float) -> SyncRun:

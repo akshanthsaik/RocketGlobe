@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, String, Text
 
-from .base import Base, TimestampMixin
+from app.db.base import Base, TimestampMixin
 
 
 class SyncRun(Base, TimestampMixin):

@@ -1,0 +1,49 @@
+.view-hero {
+  margin: -18px -18px 18px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-surface);
+  border-bottom: var(--rule-section);
+}
+
+.view-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.net-block {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border-left: var(--edge-width) solid var(--color-accent);
+}
+
+.net-kicker {
+  margin-bottom: 5px;
+  font-size: var(--type-kicker);
+  letter-spacing: var(--kicker-tracking);
+  text-transform: uppercase;
+  color: var(--color-accent-400);
+}
+
+.net-stamp {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-extrabold);
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  color: var(--color-text);
+}
+
+.net-note {
+  margin-top: 4px;
+  font-size: var(--type-meta);
+  color: var(--color-text-3);
+}
+
+@media (max-width: 640px) {
+  .view-hero {
+    margin: -14px -14px 14px;
+  }
+}

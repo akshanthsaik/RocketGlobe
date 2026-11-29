@@ -1,6 +1,3 @@
-/* =========================================================
-   RESET
-   ========================================================= */
 *,
 *::before,
 *::after {
@@ -9,9 +6,6 @@
   box-sizing: border-box;
 }
 
-/* =========================================================
-   BASE
-   ========================================================= */
 html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
@@ -31,12 +25,9 @@ body {
   min-height: 100vh;
 }
 
-/* =========================================================
-   TYPOGRAPHY
-   One family throughout; weight and letterspacing carry the
+/* One family throughout; weight and letterspacing carry the
    hierarchy, so headings differ from body text by weight
-   rather than by typeface.
-   ========================================================= */
+   rather than by typeface. */
 h1,
 h2,
 h3,
@@ -63,11 +54,8 @@ a:hover {
   color: var(--color-accent-300);
 }
 
-/* =========================================================
-   FORM ELEMENTS
-   Controls do not inherit font by default, and the system has
-   no rounded corners anywhere.
-   ========================================================= */
+/* Controls do not inherit font by default, and the system has
+   no rounded corners anywhere. */
 button {
   font-family: inherit;
   font-size: inherit;
@@ -103,9 +91,6 @@ select option {
   color: var(--color-text);
 }
 
-/* =========================================================
-   SCROLLBARS
-   ========================================================= */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -128,11 +113,8 @@ select option {
   scrollbar-color: var(--color-neutral-800) var(--color-bg);
 }
 
-/* =========================================================
-   ACCESSIBILITY
-   Controls carry their own `aria-label` where the visible text
-   is an icon, so there is no visually-hidden text utility here.
-   ========================================================= */
+/* Controls carry their own `aria-label` where the visible text
+   is an icon, so there is no visually-hidden text utility here. */
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

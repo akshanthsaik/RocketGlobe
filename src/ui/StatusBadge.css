@@ -1,0 +1,25 @@
+.status-badge {
+  padding: 2px 7px;
+  border: 1.5px solid var(--color-neutral-700);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-heading);
+  font-size: var(--type-kicker);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.status-badge.active {
+  background: var(--color-surface);
+  border-color: var(--color-accent-700);
+  color: var(--color-accent-400);
+}
+
+.status-badge.retired {
+  background: transparent;
+  border-color: var(--color-neutral-700);
+  color: var(--color-text-muted);
+}

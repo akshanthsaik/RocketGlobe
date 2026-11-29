@@ -1,6 +1,6 @@
 from sqlalchemy import Boolean, Column, Integer, Text
 
-from .base import Base, TimestampMixin
+from app.db.base import Base, TimestampMixin
 
 
 class Agency(Base, TimestampMixin):

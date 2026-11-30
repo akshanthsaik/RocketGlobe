@@ -10,7 +10,7 @@ import httpx
 
 from app.core.config import settings
 
-from .errors import LL2RateLimitError
+from .errors import LL2BudgetExhausted, LL2RateLimitError
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,9 @@ class LL2Client:
         self.max_request_duration = (
             max_request_duration if max_request_duration is not None else settings.LL2_MAX_REQUEST_DURATION
         )
+        # Requests this client may still send, retries included; None means unlimited.
+        self.max_requests: Optional[int] = None
+        self.requests_made = 0
 
     @property
     def min_request_interval(self) -> float:
@@ -174,7 +177,10 @@ class LL2Client:
         request_started = asyncio.get_running_loop().time()
 
         for attempt in range(retries):
+            if self.max_requests is not None and self.requests_made >= self.max_requests:
+                raise LL2BudgetExhausted(f"Request budget of {self.max_requests} spent before {url}")
             await self._rate_limit()
+            self.requests_made += 1
 
             try:
                 logger.info("Requesting: %s (attempt %s/%s)", url, attempt + 1, retries)

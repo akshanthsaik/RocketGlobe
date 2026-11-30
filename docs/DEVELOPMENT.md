@@ -38,18 +38,20 @@ sequenceDiagram
     API->>SyncWorker: sync_all(run_id)
   end
   SyncWorker->>DB: acquire SyncState lock
-  loop agencies, pads, rockets, launches
-    SyncWorker->>DB: may skip static resource if recently synced
-    SyncWorker->>LL2: GET resource?updated__gte=last_sync
-    LL2-->>SyncWorker: page of results or 429 throttle
-    SyncWorker->>DB: bulk upsert + sync_runs progress update
+  SyncWorker->>LL2: GET /api-throttle/ (free)
+  alt quota spent
+    SyncWorker->>DB: mark sync_runs partial + wait seconds
+  else budget = limit - used - 1
+    loop launch pages, ordering=last_updated
+      SyncWorker->>LL2: GET /launches/?last_updated__gte=bookmark
+      SyncWorker->>DB: upsert launches + embedded pads, configs, agencies
+      SyncWorker->>DB: advance bookmark to the page's newest last_updated
+    end
+    opt static resource due weekly and budget covers a full read
+      SyncWorker->>LL2: GET /agencies/, /pads/, /launcher_configurations/
+    end
+    SyncWorker->>DB: mark sync_runs success, or partial on 429 / spent budget
   end
-  alt throttle window too long
-    SyncWorker->>DB: mark sync_runs partial + rate-limit metadata
-  else completed
-    SyncWorker->>DB: mark sync_runs success
-  end
-  SyncWorker->>DB: set last_synced_at
   SyncWorker->>DB: release lock
 ```
 
@@ -188,28 +190,27 @@ Use trailing slashes on collection routes to avoid `307 Temporary Redirect` resp
 
 ## Sync and Rate Limiting
 
-The LL2 client enforces minimum spacing between requests, exponential backoff with jitter, and honors `Retry-After` and `X-RateLimit-Reset` headers when available. Sync logic is incremental by resource and uses `updated__gte` where supported.
+LL2's anonymous tier allows 15 requests per hour (more with a Patreon key, `LL2_API_KEY`), and every sync is planned around that quota:
 
-Sync behavior:
-
-- A DB-level lock (`sync_state`) prevents concurrent full syncs.
-- Progress and lifecycle are tracked per run in `sync_runs` (`queued`, `running`, `success`, `partial`, `failed`, `blocked`).
-- Stale locks/runs are recovered on startup and before admin sync actions.
-- If LL2 asks for a throttle wait window longer than configured max wait, the request fails fast instead of sleeping for many minutes.
-- Static resources (`agencies`, `pads`, `rockets`) are skipped when recently synced to reduce LL2 query volume; `launches` are always attempted.
-- If a recent run was launch-rate-limited, launches are temporarily skipped until the prior wait window expires (cooldown), to avoid repeated LL2 hammering.
-- `GET /admin/sync-status?lightweight=true` skips heavy DB count queries and is intended for UI polling.
+- **Quota first.** A run reads `/api-throttle/`, which does not count against the quota, and gives the client a budget of `limit - used - 1`. With nothing left it records LL2's wait and sends no requests. The client refuses to send past its budget (`LL2BudgetExhausted`) rather than spend the last request.
+- **Launches are incremental.** They are the only resource LL2 can filter by change time: `last_updated__gte=<bookmark>&ordering=last_updated`. The bookmark advances after every committed page, so a run stopped by a 429, a spent budget or a crash resumes where it stopped. A first sync with no bookmark is bounded to `LL2_LAUNCHES_SYNC_WINDOW_DAYS` of launches by NET.
+- **References come with launches.** Each launch embeds its pad (complete, upserted), rocket configuration and provider agency (stubs, inserted only when missing), so a launch never points at a pad the pads crawl has not reached.
+- **Static resources are full reads.** LL2 has no change filter for agencies, pads or launcher configurations and silently ignores unknown ones, so they are re-read in full at most every `LL2_STATIC_RESOURCES_MIN_INTERVAL` (a week), after launches, and only when the remaining budget covers the read.
+- **A 429 stops the run.** Waits longer than the client's maximum fail fast with the real LL2 wait, which is stored in `run.stats._rate_limited` and shown as a cooldown; bookmarks are left where the last committed page put them.
+- A DB-level lock (`sync_state`) prevents concurrent syncs; stale locks and runs are recovered on startup and before admin sync actions. `GET /admin/sync-status?lightweight=true` skips the row counts for cheap polling.
 
 Run status values (`sync_runs.status`):
 
-- `queued`: accepted and waiting for worker thread.
-- `running`: actively syncing resources.
-- `success`: completed and lock released.
-- `partial`: completed with rate-limit skips (`run.stats._rate_limited` contains details).
-- `failed`: sync aborted due to non-recoverable exception.
-- `blocked`: did not start because another run held the lock.
+- `queued`: accepted and waiting for the worker.
+- `running`: syncing.
+- `success`: everything due was synced.
+- `partial`: stopped by the quota; `_rate_limited` holds LL2 waits, `_skipped` holds `<resource>:budget` entries. The next sync continues.
+- `failed`: aborted by an unexpected error.
+- `blocked`: another run held the lock.
 
-`run.run_id` is the stable id to poll the same run across requests; the rest of the response shape is documented at `/docs`. `POST /admin/sync` can also return `retry_after_seconds` directly when a cooldown pre-check blocks the run before one even starts.
+`run.run_id` identifies a run across polls; the full response shape is at `/docs`. `POST /admin/sync` returns 429 with `retry_after_seconds` when a recent run recorded a launches cooldown and the static resources are fresh.
+
+**Testing against LL2.** `https://lldev.thespacedevs.com/2.3.0` serves the same API with stale data and no meaningful rate limit; point `LL2_BASE_URL` at it to try a sync without spending the production quota. The test suite never calls LL2: `backend/tests/fake_ll2.py` scripts the pages and the quota.
 
 **Seed snapshot (`backend/tools/build_seed_snapshot.py`)**
 
@@ -228,7 +229,7 @@ python tools/build_seed_snapshot.py --out seed_data/rocketglobe_seed.db
 
 **Symptom: sync ends quickly with a rate-limit message** (`LL2 rate limit window too long ... max allowed wait is ...s`)
 
-LL2 asked the client to wait longer than the configured maximum; with partial mode enabled the run finishes as `partial` and reports retry metadata instead of sleeping. Check `GET /admin/api-throttle` for current throttle state, then either retry later or raise the wait budgets (`LL2_MAX_WAIT_SECONDS`, `LL2_MAX_REQUEST_DURATION`, `LL2_LAUNCHES_MAX_WAIT_SECONDS`, `LL2_LAUNCHES_MAX_REQUEST_DURATION`). If the backend startup log's `LL2 config: ...` line doesn't reflect the values you set, your local backend `.env` has stale overrides.
+The hourly quota is spent. The run finished as `partial` with its bookmarks saved, and the next sync after the reported wait continues from there. `GET /admin/api-throttle` shows the current quota; an `LL2_API_KEY` raises it. If the backend startup log's `LL2 config: ...` line doesn't reflect the values you set, your local backend `.env` has stale overrides.
 
 **Symptom: `POST /admin/sync` returns 409**
 

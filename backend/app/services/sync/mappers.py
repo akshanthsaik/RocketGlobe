@@ -169,13 +169,17 @@ def map_launch(item: dict, refs: Refs) -> Optional[dict]:
     if isinstance(orbit, dict):
         orbit = orbit.get("name")
 
+    status = item.get("status") if isinstance(item.get("status"), dict) else {}
+
     mapping = {
         "ll2_id": str(item.get("id")),
         "name": item.get("name", ""),
         "net": parse_ll2_date(item.get("net")),
         "window_start": parse_ll2_date(item.get("window_start")),
         "window_end": parse_ll2_date(item.get("window_end")),
-        "status": (item.get("status") or {}).get("name") if item.get("status") else None,
+        "status": status.get("name"),
+        "status_id": status.get("id"),
+        "status_abbrev": status.get("abbrev"),
         "image_url": image_url,
         "mission_name": mission.get("name") if isinstance(mission, dict) else None,
         "mission_description": mission.get("description") if isinstance(mission, dict) else None,

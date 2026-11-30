@@ -67,7 +67,7 @@ def test_map_launch_resolves_fks_and_keeps_raw_data():
     item = {
         "id": "abc-123",
         "name": "L",
-        "status": {"name": "Go"},
+        "status": {"id": 1, "name": "Go for Launch", "abbrev": "Go"},
         "pad": {"id": 1},
         "rocket": {"configuration": {"id": 2}},
         "launch_service_provider": {"id": 3},
@@ -78,7 +78,7 @@ def test_map_launch_resolves_fks_and_keeps_raw_data():
     mapping = map_launch(item, {"pads": {1: 10}, "rockets": {2: 20}, "agencies": {}})
 
     assert mapping["ll2_id"] == "abc-123"
-    assert mapping["status"] == "Go"
+    assert (mapping["status"], mapping["status_id"], mapping["status_abbrev"]) == ("Go for Launch", 1, "Go")
     assert (mapping["pad_id"], mapping["rocket_id"]) == (10, 20)
     assert "agency_id" not in mapping
     assert (mapping["mission_type"], mapping["orbit"]) == ("Comms", "GTO")

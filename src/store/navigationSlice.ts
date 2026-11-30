@@ -73,12 +73,19 @@ export const createNavigationSlice: StateCreator<
       return;
     }
 
+    const popped = stack[stack.length - 1];
     const next = stack.slice(0, -1);
     const previous = next[next.length - 1];
+    // Backing out of a detail into its own kind's root slot returns to the
+    // list. Backing out of something else (a launch opened from a pad the
+    // globe focused) keeps the root showing that selection.
     const backAtRoot =
       previous.type === "launch-list" ||
       (previous.kind === rootKindForMode(globeMode) &&
-        !selection[previous.kind]);
+        (!selection[previous.kind] ||
+          (!previous.data &&
+            popped.type === "detail" &&
+            popped.kind === previous.kind)));
 
     set(
       backAtRoot

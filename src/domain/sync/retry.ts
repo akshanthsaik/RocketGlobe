@@ -2,7 +2,7 @@ import { SYNC_STAGES } from "../../api/types";
 
 /** "45s", "3 min", "2 hr": always rounded up, never optimistic. */
 export function formatWait(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return `${Math.ceil(seconds)}s`;
   const minutes = Math.ceil(seconds / 60);
   return minutes < 60 ? `${minutes} min` : `${Math.ceil(minutes / 60)} hr`;
 }

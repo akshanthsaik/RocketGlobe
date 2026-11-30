@@ -69,10 +69,10 @@ export interface Launch {
 }
 
 /**
- * The order the backend syncs resources in. Agencies go first because pads,
- * rockets and launches resolve foreign keys against them.
+ * The order the backend syncs resources in. Launches go first: they are what
+ * changes, and they carry the pads, rocket configs and agencies they reference.
  */
-export const SYNC_STAGES = ["agencies", "pads", "rockets", "launches"] as const;
+export const SYNC_STAGES = ["launches", "agencies", "pads", "rockets"] as const;
 
 export type SyncStage = (typeof SYNC_STAGES)[number];
 

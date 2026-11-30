@@ -1,12 +1,14 @@
 import logging
+import math
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.services.ll2 import LL2Client, LL2RateLimitError
+from app.models import Agency, Pad, Rocket
+from app.services.ll2 import LL2BudgetExhausted, LL2Client, LL2RateLimitError
 from app.services.sync.crawl import (
     _should_skip_static_resource,
     _touch_sync_run,
@@ -16,28 +18,53 @@ from app.services.sync.crawl import (
     sync_rockets,
 )
 from app.services.sync.lock import acquire_sync_lock, release_sync_lock
-from app.services.sync.runs import (
-    complete_sync_run,
-    fail_sync_run,
-    get_launch_rate_limit_cooldown_seconds,
-    update_sync_run,
-)
-from app.services.sync.state import set_last_sync
+from app.services.sync.runs import complete_sync_run, fail_sync_run, update_sync_run
 
 logger = logging.getLogger(__name__)
 
-# Order matters: pads, rockets and launches resolve FKs against rows synced before them.
+# Launches first: they are what changes, and each run upserts the pads, rocket
+# configs and agencies they reference. Agencies precede rockets, whose
+# manufacturers resolve against them.
 SYNC_STEPS = (
+    ("launches", sync_launches),
     ("agencies", sync_agencies),
     ("pads", sync_pads),
     ("rockets", sync_rockets),
-    ("launches", sync_launches),
 )
+
+STATIC_MODELS = {"agencies": Agency, "pads": Pad, "rockets": Rocket}
+
+# Requests left unspent so the app is never the reason the quota hits zero.
+QUOTA_RESERVE = 1
+
+
+async def _request_budget(client: LL2Client) -> tuple[Optional[int], int]:
+    """
+    Requests this run may spend, and seconds until LL2 frees more. The throttle
+    endpoint does not count against the quota. (None, 0) when it cannot be read,
+    in which case the run relies on LL2's own 429s.
+    """
+    try:
+        throttle = await client.get_throttle()
+    except Exception as error:
+        logger.warning("Could not read the LL2 throttle, syncing without a local budget: %s", error)
+        return None, 0
+
+    limit = int(throttle.get("your_request_limit") or 0)
+    used = int(throttle.get("current_use") or 0)
+    wait = int(throttle.get("next_use_secs") or 0)
+    return max(0, limit - used - QUOTA_RESERVE), wait
+
+
+def _estimated_pages(db: Session, resource: str) -> int:
+    """A full static read costs one request per page of what is stored, plus one for growth."""
+    rows = db.query(STATIC_MODELS[resource]).count()
+    return math.ceil((rows + 1) / settings.LL2_SYNC_PAGE_LIMIT)
 
 
 async def sync_all(db: Session, run_id: Optional[str] = None) -> dict:
-    """Sync every LL2 resource under the DB-level `sync_all` lock, recording progress on `run_id`."""
-    logger.info("Starting full sync from Launch Library 2...")
+    """Sync LL2 under the DB-level `sync_all` lock, recording progress on `run_id`."""
+    logger.info("Starting sync from Launch Library 2...")
 
     owner = f"sync_all:pid:{os.getpid()}"
     if not acquire_sync_lock(db, "sync_all", owner):
@@ -55,145 +82,95 @@ async def sync_all(db: Session, run_id: Optional[str] = None) -> dict:
         return {"error": "locked"}
 
     client = LL2Client()
-    results = {"agencies": 0, "pads": 0, "rockets": 0, "launches": 0}
-    skipped_resources = []
-    rate_limited_resources = {}
+    results = {name: 0 for name, _ in SYNC_STEPS}
+    skipped: list[str] = []
+    rate_limited: dict[str, int] = {}
     total = len(SYNC_STEPS)
 
     def stats() -> dict:
-        # Fresh copies each time, so a stored SyncRun.stats never aliases the lists mutated below.
-        return {**results, "_skipped": skipped_resources.copy(), "_rate_limited": rate_limited_resources.copy()}
+        # Fresh copies, so a stored SyncRun.stats never aliases the lists mutated below.
+        return {**results, "_skipped": skipped.copy(), "_rate_limited": rate_limited.copy()}
 
-    _touch_sync_run(
-        db,
-        run_id,
-        current_resource="agencies",
-        message="Sync started",
-        progress_done=0,
-        progress_total=total,
-        stats=stats(),
-    )
+    def progress(resource: str, message: str, done: int) -> None:
+        _touch_sync_run(
+            db,
+            run_id,
+            current_resource=resource,
+            message=message,
+            progress_done=done,
+            progress_total=total,
+            stats=stats(),
+        )
+
+    progress(SYNC_STEPS[0][0], "Sync started", 0)
     if run_id:
         update_sync_run(db, run_id, status="running", is_active=True)
 
     try:
-        for index, (resource_name, sync_fn) in enumerate(SYNC_STEPS, start=1):
-            if _should_skip_static_resource(db, resource_name):
-                skipped_resources.append(resource_name)
-                _touch_sync_run(
-                    db,
-                    run_id,
-                    current_resource=resource_name,
-                    message=f"Skipping {resource_name}: synced recently",
-                    progress_done=index,
-                    progress_total=total,
-                    stats=stats(),
-                )
-                logger.info(
-                    "Skipping %s sync because last sync is within %ss",
-                    resource_name,
-                    settings.LL2_STATIC_RESOURCES_MIN_INTERVAL,
-                )
-                continue
+        budget, wait = await _request_budget(client)
+        if budget is not None:
+            logger.info("LL2 request budget for this run: %s", budget)
+            client.max_requests = budget
 
-            if resource_name == "launches":
-                remaining_rate_limit = get_launch_rate_limit_cooldown_seconds(db, exclude_run_id=run_id)
-                if remaining_rate_limit:
-                    skipped_resources.append("launches:rate_limit_cooldown")
-                    rate_limited_resources["launches"] = remaining_rate_limit
-                    _touch_sync_run(
-                        db,
-                        run_id,
-                        current_resource=resource_name,
-                        message=(f"Skipping launches: LL2 cooldown active ({remaining_rate_limit}s remaining)"),
-                        progress_done=index,
-                        progress_total=total,
-                        stats=stats(),
-                    )
-                    logger.info(
-                        "Skipping launches sync due recent LL2 cooldown (%ss remaining)",
-                        remaining_rate_limit,
-                    )
+        for index, (name, sync_fn) in enumerate(SYNC_STEPS, start=1):
+            if budget == 0:
+                if wait:
+                    rate_limited[name] = wait
+                else:
+                    skipped.append(f"{name}:budget")
+                progress(name, "LL2 quota spent; the next sync continues from here", index)
+                break
+
+            if name in STATIC_MODELS:
+                if _should_skip_static_resource(db, name):
+                    skipped.append(name)
+                    progress(name, f"Skipping {name}: refreshed recently", index)
+                    continue
+                remaining = None if budget is None else budget - client.requests_made
+                if remaining is not None and remaining < _estimated_pages(db, name):
+                    skipped.append(f"{name}:budget")
+                    progress(name, f"Skipping {name}: not enough LL2 quota left for a full read", index)
                     continue
 
-            _touch_sync_run(
-                db,
-                run_id,
-                current_resource=resource_name,
-                message=f"Syncing {resource_name} ({index}/{total})",
-                progress_done=index - 1,
-                progress_total=total,
-                stats=stats(),
-            )
-
+            progress(name, f"Syncing {name} ({index}/{total})", index - 1)
             try:
-                results[resource_name] = await sync_fn(client, db, run_id=run_id)
-            except LL2RateLimitError as rate_limit_error:
+                results[name] = await sync_fn(client, db, run_id=run_id)
+            except LL2RateLimitError as error:
                 if not settings.LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT:
                     raise
+                # The real LL2 wait, not max_wait_seconds, which only decided to fail fast.
+                rate_limited[name] = int(max(1, round(error.wait_seconds)))
+                logger.warning("LL2 rate limited %s for %.0fs; stopping this run", name, error.wait_seconds)
+                progress(name, f"Stopped at {name}: LL2 rate-limited ({error.wait_seconds:.0f}s)", index)
+                break
+            except LL2BudgetExhausted:
+                skipped.append(f"{name}:budget")
+                logger.info("Request budget spent during %s; the next sync resumes from its bookmark", name)
+                progress(name, f"Stopped at {name}: LL2 quota spent; the next sync continues from here", index)
+                break
 
-                skipped_resources.append(f"{resource_name}:rate_limited")
-                # The real LL2 wait, not max_wait_seconds: that cap only decided to fail fast.
-                rate_limited_resources[resource_name] = int(max(1, round(rate_limit_error.wait_seconds)))
-                logger.warning(
-                    "Skipping %s due LL2 rate limit window %.1fs (max allowed %ss)",
-                    resource_name,
-                    rate_limit_error.wait_seconds,
-                    rate_limit_error.max_wait_seconds,
-                )
+            progress(name, f"Finished {name} ({index}/{total})", index)
 
-                if resource_name == "launches":
-                    # A short baseline keeps the next run from requesting a huge delta while throttled.
-                    fallback = datetime.now(timezone.utc) - timedelta(hours=1)
-                    set_last_sync(db, "launches", fallback)
-
-                _touch_sync_run(
-                    db,
-                    run_id,
-                    current_resource=resource_name,
-                    message=(
-                        f"Skipped {resource_name}: LL2 rate-limited ({rate_limit_error.wait_seconds:.0f}s window)"
-                    ),
-                    progress_done=index,
-                    progress_total=total,
-                    stats=stats(),
-                )
-                continue
-
-            _touch_sync_run(
-                db,
-                run_id,
-                current_resource=resource_name,
-                message=f"Finished {resource_name} ({index}/{total})",
-                progress_done=index,
-                progress_total=total,
-                stats=stats(),
-            )
-
-        logger.info("Full sync complete")
+        out_of_quota = bool(rate_limited) or any(entry.endswith(":budget") for entry in skipped)
+        logger.info("Sync complete (rate_limited=%s, skipped=%s)", rate_limited, skipped)
         if run_id:
-            had_rate_limit_skip = bool(rate_limited_resources)
-            completion_status = "partial" if had_rate_limit_skip else "success"
-            if had_rate_limit_skip:
-                completion_message = "Sync completed with rate-limit skips"
-            elif skipped_resources:
-                completion_message = "Sync completed with skips"
-            else:
-                completion_message = "Sync completed successfully"
             complete_sync_run(
                 db,
                 run_id,
-                status=completion_status,
-                message=completion_message,
+                status="partial" if out_of_quota else "success",
+                message=(
+                    "Sync stopped at the LL2 quota; the next sync continues"
+                    if out_of_quota
+                    else ("Sync completed with skips" if skipped else "Sync completed successfully")
+                ),
                 stats=stats(),
             )
-
         return results
 
-    except Exception as e:
-        logger.error("Sync failed: %s", e)
+    except Exception as error:
+        logger.error("Sync failed: %s", error)
         if run_id:
-            fail_sync_run(db, run_id, f"{type(e).__name__}: {e}")
+            fail_sync_run(db, run_id, f"{type(error).__name__}: {error}")
         raise
 
     finally:

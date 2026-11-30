@@ -13,7 +13,7 @@ Grab the latest installer from the [Releases page](../../releases/latest). Windo
 - **Globe view**: pads and agencies plotted on a flat, schematic globe, colored by launch activity.
 - **Launches, pads, rockets, agencies**: browse and filter every entity in the local database.
 - **Timeline**: scrub or auto-play through launch history, camera following along.
-- **Background sync**: pulls new launches from Launch Library 2 in the background.
+- **Sync**: the Sync button fetches what changed on Launch Library 2 in the background, including webcast links. It stays within LL2's free hourly limit; if the limit runs out partway, the next sync picks up where it stopped.
 
 ## Screenshots
 

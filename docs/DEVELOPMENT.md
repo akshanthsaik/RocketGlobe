@@ -89,7 +89,7 @@ flowchart TB
 - Initial data bootstrap retries API reads (up to 8 attempts) to tolerate backend startup lag.
 - Dev server runs on `http://localhost:1420` in Tauri dev mode.
 - Layout (imports flow downward): `src/api/` (the only code that calls the backend), `src/domain/` (pure logic: launch stages, filters, schedule, history, formatting, sync stats), `src/store/` (one Zustand store from four slices), `src/hooks/`, `src/ui/` (design-system primitives), `src/entities/<kind>/` (each entity's list, detail view and registry module), `src/features/` (`sidebar`, `globe`, `timeline`, `sync`, `shell`).
-- ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest (`vitest.config.ts`) for unit tests, colocated as `*.test.ts`: the store's data loading, the shared hooks, everything in `src/domain/`, and the globe's Cesium-free logic (`camera/cameraIntent`, `interaction/hoverTarget`, `layers/countryBorders`, `markerStyle`, `padTiers`).
+- ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest for tests (see Testing below).
 
 **Backend**
 
@@ -135,7 +135,7 @@ Tables are defined under `backend/app/models`.
 
 **launches**
 
-- `ll2_id`, `name`, `status`, `net`, `window_start`, `window_end`, `mission_name`, `mission_description`, `mission_type`, `orbit`, `webcast_live`, `video_url`, `pad_id`, `rocket_id`, `agency_id`, `image_url`, `raw_data`
+- `ll2_id`, `name`, `status` (LL2 display name), `status_id`, `status_abbrev` (the stable identifier the UI classifies by), `net`, `window_start`, `window_end`, `mission_name`, `mission_description`, `mission_type`, `orbit`, `webcast_live`, `video_url` (from detailed-mode `vid_urls`), `pad_id`, `rocket_id`, `agency_id`, `image_url`
 
 **sync_state**
 
@@ -149,44 +149,25 @@ All tables include `created_at` and `updated_at` from `TimestampMixin`, except `
 
 ## API Surface
 
-All routes are read-only except the admin sync utilities.
+The UI loads every collection in pages and filters on the client, so the read API is deliberately small. All routes are read-only except the admin sync utilities.
 
-**Launches**
+**Collections** (`skip`, `limit`; ordered so paging is stable)
 
-- `GET /api/launches/` params: `skip`, `limit`, `status`, `agency_id`, `start_date`, `end_date`
-- `GET /api/launches/upcoming/` params: `limit`
-- `GET /api/launches/{id}`
+- `GET /api/launches/`: newest NET first, `id` as the tiebreak; `limit` up to 10000
+- `GET /api/pads/`, `GET /api/agencies/`, `GET /api/rockets/`: by `id`; `limit` up to 1000
+- `GET /api/<collection>/{id}`: one row, or 404 with `{"status": "error", "message": "<Thing> not found"}`
 
-**Pads**
+**Admin** (loopback only; `X-Admin-Token` required when `ADMIN_TOKEN` is set)
 
-- `GET /api/pads/` params: `skip`, `limit`, `country_code`
-- `GET /api/pads/{id}`
-
-**Agencies**
-
-- `GET /api/agencies/` params: `skip`, `limit`, `country_code`, `type`
-- `GET /api/agencies/{id}`
-
-**Rockets**
-
-- `GET /api/rockets/` params: `skip`, `limit`, `family`, `is_active`
-- `GET /api/rockets/{id}`
-
-**Admin**
-
-- `POST /admin/sync` starts a background sync and returns `run_id` (202 if accepted, 409 with active `run_id` if already running, 429 when launches are in cooldown and static resources are already fresh)
-- `GET /admin/sync-status` returns counts, lock state, and run status/progress; supports optional `run_id` query param
-- `GET /admin/api-throttle` proxies LL2 `/api-throttle/`
-- `GET /admin/test-api` fetches 1 agency, pad, rocket, launch
-- `GET /admin/check-api` returns LL2 reported launch count
-- `DELETE /admin/clear-data?confirm=true`
+- `POST /admin/sync`: starts a sync in a subprocess. 202 with `run_id`; 409 with the active `run_id` if one is running; 429 with `retry_after_seconds` during a launches cooldown when static resources are fresh.
+- `GET /admin/sync-status`: run status and progress for `run_id` (else the active or latest run), lock state, and row counts unless `lightweight=true`.
+- `GET /admin/api-throttle`: LL2's `/api-throttle/` (free; does not use the quota).
 
 **Health**
 
-- `GET /health` performs a simple DB query and returns counts
+- `GET /health`: row counts, or 503 when the database cannot be read.
 
-Swagger UI is available at `/docs`.
-Use trailing slashes on collection routes to avoid `307 Temporary Redirect` responses.
+Swagger UI is at `/docs`. Use trailing slashes on collection routes to avoid `307 Temporary Redirect` responses.
 
 ## Sync and Rate Limiting
 
@@ -224,12 +205,17 @@ python tools/build_seed_snapshot.py --out seed_data/rocketglobe_seed.db
 - Defaults to production LL2 regardless of `backend/.env` (a seed built from the dev sandbox's small dataset would be useless).
 - Sleeps through rate-limit windows instead of failing fast, and checkpoints progress to disk after every page, so it's safe to Ctrl+C and re-run to resume.
 - Resulting `.db` ships with the app as the historical seed; the live per-user sync then only fetches new/changed data.
+- The snapshot is migrated like any database (about 7 MB at head). After a schema change, run `alembic upgrade head` with `DATABASE_URL` pointing at the snapshot file, then `VACUUM` it, so fresh installs start current.
 
 ## Sync Troubleshooting
 
-**Symptom: sync ends quickly with a rate-limit message** (`LL2 rate limit window too long ... max allowed wait is ...s`)
+**Symptom: sync ends `partial` with a cooldown ("Try sync again in about ...")**
 
-The hourly quota is spent. The run finished as `partial` with its bookmarks saved, and the next sync after the reported wait continues from there. `GET /admin/api-throttle` shows the current quota; an `LL2_API_KEY` raises it. If the backend startup log's `LL2 config: ...` line doesn't reflect the values you set, your local backend `.env` has stale overrides.
+The hourly quota is spent, or ran out partway. The run kept everything it fetched and its bookmarks, and the next sync after the reported wait continues from there. `GET /admin/api-throttle` shows the current quota; an `LL2_API_KEY` raises it. If the backend startup log's `LL2 config: ...` line doesn't reflect the values you set, your local backend `.env` has stale overrides.
+
+**Symptom: the static resources never refresh**
+
+They are skipped while fresh (`LL2_STATIC_RESOURCES_MIN_INTERVAL`) and whenever the remaining quota cannot cover a full read (`_skipped` shows `pads:budget` and so on). They are read after launches, so on the anonymous tier they refresh on a sync where few launches changed.
 
 **Symptom: `POST /admin/sync` returns 409**
 
@@ -248,7 +234,7 @@ Environment variables override code defaults. Confirm effective values from back
 
 | Variable                               | Default                             | Purpose                                                            |
 | -------------------------------------- | ----------------------------------- | ------------------------------------------------------------------ |
-| `DATABASE_URL`                         | none                                | SQLAlchemy DB URL                                                  |
+| `DATABASE_URL`                         | `sqlite:///./rocketglobe.db`        | SQLite file; the packaged app passes its own under app data        |
 | `LL2_BASE_URL`                         | `https://ll.thespacedevs.com/2.3.0` | LL2 API root                                                       |
 | `LL2_SYNC_PAGE_LIMIT`                  | `100`                               | Page size for LL2 sync requests (LL2 caps it at 100)               |
 | `LL2_API_KEY`                          | `""`                                | Optional LL2 Patreon key, sent as `Authorization: Token`           |
@@ -262,9 +248,10 @@ Environment variables override code defaults. Confirm effective values from back
 | `LL2_LAUNCHES_MAX_RETRIES`             | `20`                                | Launches-only max retries                                          |
 | `LL2_LAUNCHES_MAX_WAIT_SECONDS`        | `300`                               | Launches-only max allowed throttle wait                            |
 | `LL2_LAUNCHES_MAX_REQUEST_DURATION`    | `1800`                              | Launches-only max retry budget (seconds)                           |
-| `LL2_STATIC_RESOURCES_MIN_INTERVAL`    | `604800`                            | Skip agencies/pads/rockets sync if recently synced                 |
-| `LL2_EXISTING_DATA_LOOKBACK_HOURS`     | `24`                                | Fallback incremental baseline window when sync state is missing    |
-| `LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT` | `True`                              | If true, sync completes as partial when LL2 rate-limits a resource |
+| `LL2_STATIC_RESOURCES_MIN_INTERVAL`    | `604800`                            | Seconds between full reads of agencies, pads and rocket configs    |
+| `LL2_EXISTING_DATA_LOOKBACK_HOURS`     | `24`                                | Launches lookback when rows exist but the bookmark is missing (capped at 6h) |
+| `LL2_LAUNCHES_SYNC_WINDOW_DAYS`        | `90`                                | How far back by NET a first launches sync (no bookmark) reaches    |
+| `LL2_ALLOW_PARTIAL_SYNC_ON_RATE_LIMIT` | `True`                              | On a 429, finish the run as `partial` instead of `failed`          |
 | `SQL_ECHO`                             | `False`                             | SQLAlchemy SQL echo                                                |
 | `API_HOST`                             | `127.0.0.1`                         | Host uvicorn binds to (`run_backend.py` and `python app/main.py`)  |
 | `API_PORT`                             | `8000`                              | Port uvicorn binds to (`run_backend.py` and `python app/main.py`)  |
@@ -348,13 +335,28 @@ cd ..
 bun run tauri dev
 ```
 
+## Testing
+
+Every test guards a behaviour that would hurt if it broke; there is no coverage target.
+
+```bash
+bun run test                                   # frontend (Vitest + jsdom)
+cd backend && venv\Scripts\pytest tests/       # backend
+```
+
+**Frontend.** Tests sit next to the code as `*.test.ts(x)`. Build data with `src/test/factories.ts` (`makeLaunch`, `makePad`, `makeSyncRun`, ...) and drive the store with `src/test/store.ts` (`resetStore`, `seedStore`). Covered: everything in `src/domain/`, the store slices, data loading and paging retries, sync polling (`useSync`), the entity lists, the launch filter bar, breadcrumbs, and the globe's Cesium-free modules. Anything needing WebGL (the viewer, layers, camera flights, picking) is verified by running the app.
+
+**Backend.** `tests/conftest.py` points `DATABASE_URL` at a throwaway file before the app is imported, so tests can never touch a developer's database. Fixtures: `db` (a private in-memory session), `app_db` and `api` (the app's own database, emptied per test, and a `TestClient`), and `ll2`, a scripted LL2 (`tests/fake_ll2.py`) behind the real `LL2Client`: tests queue the pages LL2 would return, set its quota, and assert on the requests the sync made. Payload builders are in `tests/factories.py`. Covered: the client's retry and budget rules, launch crawl resume and tie paging, reference upserts, static reads, whole runs under each quota outcome, run recovery, migrations including the status backfill, and the API and admin access.
+
+**Manual checks.** For a real sync without spending the production quota, set `LL2_BASE_URL=https://lldev.thespacedevs.com/2.3.0`. For the UI, run the backend and `bun run dev` in a browser; the globe needs WebGL.
+
 **CI** (`.github/workflows/ci.yml`) runs `bun run check` + `format:check` for the frontend and `ruff check`/`ruff format --check`/`alembic upgrade head`/`pytest` for the backend on every push/PR to `main`/`develop`. `bun run lint` and `bun run test` are not run in CI; run them locally before considering frontend work done.
 
 ## Packaging Notes
 
 Tauri bundle resources are configured in `src-tauri/tauri.conf.json` (object form, so a resource can be pulled in from outside `src-tauri/`):
 
-- `resources/backend/run_backend.exe`: the PyInstaller-frozen backend, built by `backend/tools/build_backend_exe.ps1`.
+- `resources/backend/run_backend.exe`: the PyInstaller-frozen backend, built by `backend/tools/build_backend_exe.ps1`. `run_backend.spec` bundles `backend/alembic/` into it, because the backend applies migrations to the user's database on every start.
 - `../backend/seed_data/rocketglobe_seed.db` → `resources/backend/seed_data/rocketglobe_seed.db`: the offline snapshot `seed_if_missing()` copies into place on a fresh install.
 
 Important behavior:
@@ -379,11 +381,7 @@ Neither of these is exercised by `tauri dev`; both apply only to a packaged buil
 bun run release:windows
 ```
 
-Alternative local-default pipeline:
-
-```powershell
-bun run release:windows:local
-```
+`DATABASE_URL`, if set in the environment, is written into the build machine's `backend/.env`; the installed app always uses its own file under the app data directory.
 
 What `scripts/release-windows.ps1` does:
 

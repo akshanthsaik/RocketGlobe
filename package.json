@@ -11,8 +11,7 @@
     "check": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "release:windows": "powershell -ExecutionPolicy Bypass -File scripts/release-windows.ps1 -DatabaseUrl \"$env:DATABASE_URL\"",
-    "release:windows:local": "powershell -ExecutionPolicy Bypass -File scripts/release-windows.ps1",
+    "release:windows": "powershell -ExecutionPolicy Bypass -File scripts/release-windows.ps1",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
     "prepare": "husky"

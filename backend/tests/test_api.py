@@ -24,7 +24,8 @@ def test_launches_page_newest_first_with_a_stable_tiebreak(api, app_db):
 def test_detail_routes_return_404_for_unknown_ids(api):
     response = api.get("/api/pads/999")
     assert response.status_code == 404
-    assert response.json()["status"] == "error"
+    assert response.json()["message"] == "Pad not found"
+    assert api.get("/no/such/route").json()["message"] == "Endpoint not found"
 
 
 def test_health_reports_counts(api, app_db):

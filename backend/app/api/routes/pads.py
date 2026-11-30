@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 @router.get("/", response_model=List[PadResponse])
-async def get_pads(
+def get_pads(
     skip: int = Query(0, ge=0),
     limit: int = Query(1000, le=1000),
     db: Session = Depends(get_db),
@@ -21,7 +21,7 @@ async def get_pads(
 
 
 @router.get("/{pad_id}", response_model=PadResponse)
-async def get_pad(pad_id: int, db: Session = Depends(get_db)):
+def get_pad(pad_id: int, db: Session = Depends(get_db)):
     pad = db.query(Pad).filter(Pad.id == pad_id).first()
     if not pad:
         raise HTTPException(status_code=404, detail="Pad not found")

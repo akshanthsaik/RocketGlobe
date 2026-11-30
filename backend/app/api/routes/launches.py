@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 @router.get("/", response_model=List[LaunchResponse])
-async def get_launches(
+def get_launches(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, le=10000),
     db: Session = Depends(get_db),
@@ -23,7 +23,7 @@ async def get_launches(
 
 
 @router.get("/{launch_id}", response_model=LaunchResponse)
-async def get_launch(launch_id: int, db: Session = Depends(get_db)):
+def get_launch(launch_id: int, db: Session = Depends(get_db)):
     launch = db.query(Launch).filter(Launch.id == launch_id).first()
     if not launch:
         raise HTTPException(status_code=404, detail="Launch not found")

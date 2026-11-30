@@ -43,11 +43,15 @@ async def lifespan(app: FastAPI):
 
 
 async def not_found_handler(request, exc):
+    # Starlette's own "Not Found" means no such route; anything else is a
+    # route's specific message ("Pad not found") and is passed through.
+    detail = getattr(exc, "detail", None)
+    message = detail if isinstance(detail, str) and detail != "Not Found" else "Endpoint not found"
     return JSONResponse(
         status_code=404,
         content={
             "status": "error",
-            "message": "Endpoint not found",
+            "message": message,
             "path": str(request.url),
             "available_endpoints": "/docs",
         },

@@ -30,7 +30,7 @@ async def root():
 
 
 @router.get("/health", tags=["health"])
-async def health(db: Session = Depends(get_db)):
+def health(db: Session = Depends(get_db)):
     try:
         return {
             "status": "healthy",

@@ -65,7 +65,7 @@ def _conflict(run_id: Optional[str]) -> JSONResponse:
 
 
 @router.post("/sync", status_code=202)
-async def trigger_sync(_: None = Depends(require_admin_access)):
+def trigger_sync(_: None = Depends(require_admin_access)):
     """
     Manually trigger full data sync from Launch Library 2 API.
 
@@ -119,7 +119,7 @@ async def trigger_sync(_: None = Depends(require_admin_access)):
 
 
 @router.get("/sync-status")
-async def get_sync_status(
+def get_sync_status(
     run_id: Optional[str] = Query(default=None, description="Optional sync run id"),
     lightweight: bool = Query(
         default=False,

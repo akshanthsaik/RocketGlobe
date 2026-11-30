@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 @router.get("/", response_model=List[RocketResponse])
-async def get_rockets(
+def get_rockets(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, le=1000),
     db: Session = Depends(get_db),
@@ -21,7 +21,7 @@ async def get_rockets(
 
 
 @router.get("/{rocket_id}", response_model=RocketResponse)
-async def get_rocket(rocket_id: int, db: Session = Depends(get_db)):
+def get_rocket(rocket_id: int, db: Session = Depends(get_db)):
     rocket = db.query(Rocket).filter(Rocket.id == rocket_id).first()
     if not rocket:
         raise HTTPException(status_code=404, detail="Rocket not found")

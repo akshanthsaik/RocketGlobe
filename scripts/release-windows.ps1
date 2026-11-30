@@ -7,6 +7,19 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
+# Read here rather than passed on the command line: `bun run` expands
+# "$env:DATABASE_URL" with its own shell, not PowerShell's.
+if ([string]::IsNullOrWhiteSpace($DatabaseUrl)) {
+    $DatabaseUrl = $env:DATABASE_URL
+}
+
+# Windows PowerShell 5.1's UTF8 encoding writes a byte-order mark, which turns
+# the first key into "﻿DATABASE_URL" and pydantic silently ignores it.
+function Write-Utf8NoBom {
+    param([string]$Path, [string]$Content)
+    [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding $false))
+}
+
 function Require-Command {
     param([string]$Name)
     if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
@@ -67,14 +80,15 @@ if (-not [string]::IsNullOrWhiteSpace($DatabaseUrl)) {
     $backendEnvContent = "DATABASE_URL=$DatabaseUrl`n" + $backendEnvContent
 }
 
-$backendEnvContent | Set-Content -Encoding UTF8 $backendEnvPath
+Write-Utf8NoBom $backendEnvPath $backendEnvContent
 
 Write-Step "Writing frontend env file"
 # No Cesium Ion token: the globe draws country outlines over a flat ground
 # rather than streaming imagery tiles, so a release needs no map credentials.
-@"
+$frontendEnvContent = @"
 VITE_API_BASE_URL=http://127.0.0.1:8000/api
-"@ | Set-Content -Encoding UTF8 $frontendEnvPath
+"@
+Write-Utf8NoBom $frontendEnvPath $frontendEnvContent
 
 if (-not (Test-Path $venvPython)) {
     Write-Step "Creating backend virtualenv"

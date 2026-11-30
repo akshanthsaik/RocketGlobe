@@ -1,141 +1,215 @@
 import { describe, it, expect } from "vitest";
-import type { Launch, Pad } from "../../api/types";
+import type { Launch } from "../../api/types";
+import {
+  PAST,
+  daysFromNow,
+  makeAgency,
+  makeLaunch,
+  makePad,
+} from "../../test/factories";
 import {
   EMPTY_LAUNCH_FILTERS,
+  LAUNCH_FILTERS,
+  countActiveFilters,
   getActiveLaunches,
+  getActiveLaunchesChronological,
   getFilteredLaunches,
+  isFilterVisible,
+  type LaunchFilterKey,
+  type LaunchFilters,
 } from "./filters";
+import type { LaunchStage } from "./stages";
 
-function launch(overrides: Partial<Launch> & { id: number }): Launch {
-  return { name: `L${overrides.id}`, ...overrides };
-}
+const pads = [
+  makePad({ id: 1, country_code: "US" }),
+  makePad({ id: 2, country_code: "FR" }),
+];
 
-const future = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
-const past = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
-
-/** Every filter off; each case overrides only the one under test. */
-const noFilters = {
+/** Every filter off; each case overrides only what it tests. */
+const query = (
+  launches: Launch[],
+  overrides: Partial<Parameters<typeof getFilteredLaunches>[0]> = {},
+) => ({
+  launches,
+  padById: new Map(pads.map((pad) => [pad.id, pad])),
   searchQuery: "",
   filters: EMPTY_LAUNCH_FILTERS,
   timelineEnabled: false,
   timelineDate: null,
-};
+  ...overrides,
+});
+
+const ids = (launches: Launch[]) => launches.map((launch) => launch.id);
+
+const launches = [
+  makeLaunch({
+    id: 1,
+    name: "Falcon 9 | Starlink",
+    mission_name: "Starlink Group 6",
+    pad_id: 1,
+    agency_id: 7,
+    rocket_id: 70,
+    orbit: "Low Earth Orbit",
+    status: "Launch Successful",
+    net: daysFromNow(-3),
+  }),
+  makeLaunch({
+    id: 2,
+    name: "Ariane 6 | Galileo",
+    pad_id: 2,
+    agency_id: 8,
+    rocket_id: 80,
+    orbit: "Medium Earth Orbit",
+    status: "Launch Failure",
+    net: daysFromNow(-1),
+  }),
+  makeLaunch({ id: 3, name: "Unplaced", net: null }),
+];
 
 describe("getFilteredLaunches", () => {
-  const pads: Pad[] = [
-    {
-      id: 1,
-      name: "Pad A",
-      latitude: 0,
-      longitude: 0,
-      total_launch_count: 0,
-      country_code: "US",
-    },
-    {
-      id: 2,
-      name: "Pad B",
-      latitude: 0,
-      longitude: 0,
-      total_launch_count: 0,
-      country_code: "FR",
-    },
-  ];
-  const padById = new Map(pads.map((pad) => [pad.id, pad]));
-  const launches: Launch[] = [
-    launch({
-      id: 1,
-      name: "Falcon Mission",
-      pad_id: 1,
-      status_abbrev: "Go",
-      net: future,
-    }),
-    launch({
-      id: 2,
-      name: "Ariane Mission",
-      pad_id: 2,
-      status_abbrev: "TBD",
-      net: future,
-    }),
-  ];
-
-  it("filters by search query", () => {
-    const result = getFilteredLaunches({
-      ...noFilters,
-      launches,
-      padById,
-      searchQuery: "falcon",
-    });
-    expect(result.map((l) => l.id)).toEqual([1]);
+  it("returns everything, newest first and undated last, with every filter off", () => {
+    expect(ids(getFilteredLaunches(query(launches)))).toEqual([2, 1, 3]);
   });
 
-  it("filters by country via the launch's pad", () => {
-    const result = getFilteredLaunches({
-      ...noFilters,
-      launches,
-      padById,
-      filters: { ...EMPTY_LAUNCH_FILTERS, country: "FR" },
-    });
-    expect(result.map((l) => l.id)).toEqual([2]);
+  it.each<
+    [
+      string,
+      { searchQuery?: string; filters?: Partial<LaunchFilters> },
+      number[],
+    ]
+  >([
+    ["search on the launch name", { searchQuery: "ariane" }, [2]],
+    ["search on the mission name, any case", { searchQuery: "GROUP 6" }, [1]],
+    ["country, via the launch's pad", { filters: { country: "FR" } }, [2]],
+    ["agency", { filters: { agency: 7 } }, [1]],
+    ["rocket", { filters: { rocket: 80 } }, [2]],
+    ["orbit", { filters: { orbit: "Low Earth Orbit" } }, [1]],
+    ["outcome", { filters: { status: "Launch Failure" } }, [2]],
+    ["lead time", { filters: { schedule: "undated" } }, [3]],
+    [
+      "search AND filter",
+      { searchQuery: "falcon", filters: { country: "FR" } },
+      [],
+    ],
+  ])("narrows by %s", (_, overrides, expected) => {
+    const filters = { ...EMPTY_LAUNCH_FILTERS, ...overrides.filters };
+    expect(
+      ids(getFilteredLaunches(query(launches, { ...overrides, filters }))),
+    ).toEqual(expected);
   });
 
-  it("filters by orbit", () => {
-    const orbital: Launch[] = [
-      launch({ id: 1, name: "LEO run", orbit: "Low Earth Orbit" }),
-      launch({ id: 2, name: "GTO run", orbit: "Geostationary Transfer Orbit" }),
-      launch({ id: 3, name: "Unrecorded orbit", orbit: null }),
-    ];
-    const result = getFilteredLaunches({
-      ...noFilters,
-      launches: orbital,
-      padById,
-      filters: { ...EMPTY_LAUNCH_FILTERS, orbit: "Low Earth Orbit" },
-    });
-    expect(result.map((l) => l.id)).toEqual([1]);
-  });
-
-  it("keeps orbit independent of the tab axis", () => {
-    // Orbit describes the mission, so the same value has to select across
-    // scheduling states rather than only within one bucket.
-    const mixed: Launch[] = [
-      launch({
-        id: 1,
-        status_abbrev: "TBD",
-        net: future,
-        orbit: "Low Earth Orbit",
-      }),
-      launch({
-        id: 2,
-        status_abbrev: "Success",
-        net: past,
-        orbit: "Low Earth Orbit",
-      }),
-    ];
-
-    for (const stage of ["upcoming", "previous"] as const) {
-      const result = getActiveLaunches({
-        ...noFilters,
-        launches: mixed,
-        padById: new Map(),
-        stage,
-        filters: { ...EMPTY_LAUNCH_FILTERS, orbit: "Low Earth Orbit" },
-      });
-      expect(result).toHaveLength(1);
-    }
+  it("cuts off at the timeline date, inclusive, only while the timeline is on", () => {
+    const timelineDate = new Date(launches[0].net ?? "");
+    // Undated launches cannot be placed on the timeline at all.
+    expect(
+      ids(
+        getFilteredLaunches(
+          query(launches, { timelineEnabled: true, timelineDate }),
+        ),
+      ),
+    ).toEqual([1]);
+    expect(getFilteredLaunches(query(launches, { timelineDate }))).toHaveLength(
+      3,
+    );
   });
 });
 
 describe("getActiveLaunches", () => {
-  it("picks the upcoming subset then applies filters", () => {
-    const launches: Launch[] = [
-      launch({ id: 1, status_abbrev: "TBD", net: future }),
-      launch({ id: 2, status_abbrev: "Success", net: past }),
+  const staged = [
+    makeLaunch({ id: 1, status_abbrev: "TBD", net: daysFromNow(9) }),
+    makeLaunch({ id: 2, status_abbrev: "Success", net: PAST }),
+    makeLaunch({
+      id: 3,
+      status_abbrev: "TBD",
+      net: daysFromNow(2),
+      orbit: "LEO",
+    }),
+    makeLaunch({ id: 4, status_abbrev: "Success", net: PAST, orbit: "LEO" }),
+  ];
+
+  it("picks the stage's subset newest first; the chronological variant is oldest first", () => {
+    const stageQuery = { ...query(staged), stage: "upcoming" as const };
+    expect(ids(getActiveLaunches(stageQuery))).toEqual([1, 3]);
+    expect(ids(getActiveLaunchesChronological(stageQuery))).toEqual([3, 1]);
+  });
+
+  it("keeps orbit independent of the stage axis", () => {
+    // Orbit describes the mission, so the same value has to select across
+    // scheduling states rather than only within one bucket.
+    const filters = { ...EMPTY_LAUNCH_FILTERS, orbit: "LEO" };
+    for (const [stage, expected] of [
+      ["upcoming", [3]],
+      ["previous", [4]],
+    ] as const) {
+      expect(
+        ids(getActiveLaunches({ ...query(staged, { filters }), stage })),
+      ).toEqual(expected);
+    }
+  });
+});
+
+describe("LAUNCH_FILTERS registry", () => {
+  const stages: LaunchStage[] = ["upcoming", "decided", "previous"];
+
+  it.each<[LaunchFilterKey, LaunchStage[]]>([
+    ["country", stages],
+    ["agency", stages],
+    ["rocket", stages],
+    ["orbit", stages],
+    // Outcome only means something once a launch has flown, lead time before.
+    ["status", ["previous"]],
+    ["schedule", ["upcoming", "decided"]],
+  ])("offers %s in %j, and its empty option clears it", (key, visibleIn) => {
+    const def = LAUNCH_FILTERS.find((candidate) => candidate.key === key);
+    expect(
+      stages.filter((stage) => def && isFilterVisible(def, stage)),
+    ).toEqual(visibleIn);
+    expect(def?.parse("")).toBeNull();
+  });
+
+  it("counts visible filters plus the search box, ignoring hidden ones", () => {
+    const filters: LaunchFilters = {
+      ...EMPTY_LAUNCH_FILTERS,
+      agency: 7,
+      status: "Launch Successful",
+      schedule: "7d",
+    };
+    expect(countActiveFilters("falcon", filters, "upcoming")).toBe(3);
+    expect(countActiveFilters("", filters, "previous")).toBe(2);
+    expect(countActiveFilters("", EMPTY_LAUNCH_FILTERS, "decided")).toBe(0);
+  });
+
+  it("offers only records that launched, busiest first, labelled with counts", () => {
+    const agencyFilter = LAUNCH_FILTERS.find((def) => def.key === "agency");
+    const agencies = [
+      makeAgency({ id: 7, name: "SpaceX" }),
+      makeAgency({ id: 8, name: "Arianespace", abbrev: "ASA" }),
+      makeAgency({ id: 9, name: "Never Flew" }),
     ];
-    const result = getActiveLaunches({
-      ...noFilters,
-      launches,
-      padById: new Map(),
-      stage: "upcoming",
-    });
-    expect(result.map((l) => l.id)).toEqual([1]);
+    const flown = [7, 8, 8].map((agency_id) => makeLaunch({ agency_id }));
+    expect(
+      agencyFilter?.options(flown, { ...query([]), agencies, rockets: [] }),
+    ).toEqual([
+      { value: "8", label: "ASA (2)" },
+      { value: "7", label: "SpaceX (1)" },
+    ]);
+    expect(agencyFilter?.parse("8")).toBe(8);
+  });
+
+  it("counts lead-time windows cumulatively and drops the empty ones", () => {
+    const scheduleFilter = LAUNCH_FILTERS.find((def) => def.key === "schedule");
+    const upcoming = [3, 20, null].map((days) =>
+      makeLaunch({ net: days === null ? null : daysFromNow(days) }),
+    );
+    expect(
+      scheduleFilter
+        ?.options(upcoming, { ...query([]), agencies: [], rockets: [] })
+        .map((option) => option.label),
+    ).toEqual([
+      "Next 7 days (1)",
+      "Next 30 days (2)",
+      "Next 90 days (2)",
+      "No date set (1)",
+    ]);
   });
 });

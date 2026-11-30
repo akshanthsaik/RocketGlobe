@@ -1,5 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Agency, Launch, Pad, Rocket } from "../api/types";
+import { api, type PageParams } from "../api/entities";
+import {
+  makeAgency,
+  makeLaunch,
+  makeMany,
+  makePad,
+  makeRocket,
+} from "../test/factories";
+import { resetStore, store } from "../test/store";
+import { useAppStore } from "./index";
 
 vi.mock("../api/entities", () => ({
   api: {
@@ -10,89 +19,49 @@ vi.mock("../api/entities", () => ({
   },
 }));
 
-const { api } = await import("../api/entities");
-const { useAppStore } = await import("./index");
-
-const mockApi = api as unknown as {
-  getLaunches: ReturnType<typeof vi.fn>;
-  getPads: ReturnType<typeof vi.fn>;
-  getAgencies: ReturnType<typeof vi.fn>;
-  getRockets: ReturnType<typeof vi.fn>;
-};
-
-interface PageParams {
-  skip?: number;
-  limit?: number;
-}
-
 /** A correctly behaving collection endpoint: a stable slice per page. */
-const servePages = <T>(rows: T[]) =>
-  vi.fn(async ({ skip = 0, limit = 100 }: PageParams = {}) =>
-    rows.slice(skip, skip + limit),
+const servePages =
+  <T>(rows: T[]) =>
+  async ({ skip, limit }: PageParams) =>
+    rows.slice(skip, skip + limit);
+
+const makeLaunches = (count: number) =>
+  makeMany(count, ({ id }) =>
+    makeLaunch({
+      id,
+      net: new Date(Date.UTC(1960 + (id % 60), 0, 1)).toISOString(),
+    }),
   );
 
-const makeLaunches = (count: number): Launch[] =>
-  Array.from({ length: count }, (_, index) => ({
-    id: index + 1,
-    name: `Launch ${index + 1}`,
-    net: new Date(Date.UTC(1960 + (index % 60), 0, 1)).toISOString(),
-  }));
+/** Serves the given collections; anything omitted is empty. */
+function serve({ launches = 0, pads = 0, agencies = 0, rockets = 0 } = {}) {
+  const served = makeLaunches(launches);
+  vi.mocked(api.getLaunches).mockImplementation(servePages(served));
+  vi.mocked(api.getPads).mockImplementation(
+    servePages(makeMany(pads, makePad)),
+  );
+  vi.mocked(api.getAgencies).mockImplementation(
+    servePages(makeMany(agencies, makeAgency)),
+  );
+  vi.mocked(api.getRockets).mockImplementation(
+    servePages(makeMany(rockets, makeRocket)),
+  );
+  return served;
+}
 
-const makePads = (count: number): Pad[] =>
-  Array.from({ length: count }, (_, index) => ({
-    id: index + 1,
-    name: `Pad ${index + 1}`,
-    latitude: 0,
-    longitude: 0,
-    total_launch_count: 0,
-  }));
+beforeEach(resetStore);
 
-const makeAgencies = (count: number): Agency[] =>
-  Array.from({ length: count }, (_, index) => ({
-    id: index + 1,
-    name: `Agency ${index + 1}`,
-    is_active: true,
-  }));
-
-const makeRockets = (count: number): Rocket[] =>
-  Array.from({ length: count }, (_, index) => ({
-    id: index + 1,
-    name: `Rocket ${index + 1}`,
-    is_active: true,
-  }));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  useAppStore.setState({
-    launches: [],
-    pads: [],
-    agencies: [],
-    rockets: [],
-    padById: new Map(),
-    agencyById: new Map(),
-    rocketById: new Map(),
-    isLoading: false,
-    error: null,
-    timelineRange: null,
-  });
-});
-
-describe("fetchAllData paging", () => {
+describe("fetchAllData", () => {
   it("reads every launch instead of stopping at a fixed limit", async () => {
     // Larger than one page, so a single request cannot satisfy it.
-    const launches = makeLaunches(4500);
-    mockApi.getLaunches.mockImplementation(servePages(launches));
-    mockApi.getPads.mockImplementation(servePages(makePads(3)));
-    mockApi.getAgencies.mockImplementation(servePages(makeAgencies(3)));
-    mockApi.getRockets.mockImplementation(servePages(makeRockets(3)));
+    const launches = serve({ launches: 4500, pads: 3 });
 
-    await useAppStore.getState().fetchAllData();
+    await store().fetchAllData();
 
-    const loaded = useAppStore.getState().launches;
+    const loaded = store().launches;
     expect(loaded).toHaveLength(launches.length);
-    expect(mockApi.getLaunches.mock.calls.length).toBeGreaterThan(1);
-
-    // No duplicates and no holes — the failure mode of paging over a
+    expect(vi.mocked(api.getLaunches).mock.calls.length).toBeGreaterThan(1);
+    // No duplicates and no holes: the failure mode of paging over a
     // non-unique sort order.
     expect(new Set(loaded.map((launch) => launch.id)).size).toBe(
       launches.length,
@@ -100,46 +69,36 @@ describe("fetchAllData paging", () => {
   });
 
   it("stops on a short page rather than requesting forever", async () => {
-    mockApi.getLaunches.mockImplementation(servePages(makeLaunches(10)));
-    mockApi.getPads.mockImplementation(servePages(makePads(1)));
-    mockApi.getAgencies.mockImplementation(servePages(makeAgencies(1)));
-    mockApi.getRockets.mockImplementation(servePages(makeRockets(1)));
+    serve({ launches: 10, pads: 1 });
+    await store().fetchAllData();
 
-    await useAppStore.getState().fetchAllData();
-
-    expect(useAppStore.getState().launches).toHaveLength(10);
-    expect(mockApi.getLaunches).toHaveBeenCalledTimes(1);
+    expect(store().launches).toHaveLength(10);
+    expect(api.getLaunches).toHaveBeenCalledTimes(1);
   });
 
   it("handles an empty database without hanging", async () => {
-    mockApi.getLaunches.mockImplementation(servePages([]));
-    mockApi.getPads.mockImplementation(servePages([]));
-    mockApi.getAgencies.mockImplementation(servePages([]));
-    mockApi.getRockets.mockImplementation(servePages([]));
+    serve();
+    await store().fetchAllData();
 
-    await useAppStore.getState().fetchAllData();
-
-    const state = useAppStore.getState();
-    expect(state.launches).toEqual([]);
-    expect(state.timelineRange).toBeNull();
-    expect(state.isLoading).toBe(false);
-    expect(state.error).toBeNull();
+    expect(store()).toMatchObject({
+      launches: [],
+      timelineRange: null,
+      isLoading: false,
+      error: null,
+    });
+    expect(store().lastRefresh).toBeInstanceOf(Date);
   });
 
   it("renders before the whole history has arrived", async () => {
     // Progressive loading is the reason launches are paged at all: the first
     // page should clear the loading state, with the rest filling in behind it.
-    const launches = makeLaunches(4500);
-    mockApi.getLaunches.mockImplementation(servePages(launches));
-    mockApi.getPads.mockImplementation(servePages(makePads(3)));
-    mockApi.getAgencies.mockImplementation(servePages(makeAgencies(3)));
-    mockApi.getRockets.mockImplementation(servePages(makeRockets(3)));
+    const launches = serve({ launches: 4500, pads: 3 });
 
     const seen: { loaded: number; loading: boolean }[] = [];
     const unsubscribe = useAppStore.subscribe((state) =>
       seen.push({ loaded: state.launches.length, loading: state.isLoading }),
     );
-    await useAppStore.getState().fetchAllData();
+    await store().fetchAllData();
     unsubscribe();
 
     expect(
@@ -153,14 +112,10 @@ describe("fetchAllData paging", () => {
   });
 
   it("indexes the static collections by id", async () => {
-    mockApi.getLaunches.mockImplementation(servePages([]));
-    mockApi.getPads.mockImplementation(servePages(makePads(3)));
-    mockApi.getAgencies.mockImplementation(servePages(makeAgencies(2)));
-    mockApi.getRockets.mockImplementation(servePages(makeRockets(4)));
+    serve({ pads: 3, agencies: 2, rockets: 4 });
+    await store().fetchAllData();
 
-    await useAppStore.getState().fetchAllData();
-
-    const state = useAppStore.getState();
+    const state = store();
     expect(state.padById.size).toBe(3);
     expect(state.agencyById.size).toBe(2);
     expect(state.rocketById.size).toBe(4);
@@ -169,30 +124,38 @@ describe("fetchAllData paging", () => {
   });
 
   it("computes the timeline range from the earliest launch", async () => {
-    mockApi.getLaunches.mockImplementation(servePages(makeLaunches(120)));
-    mockApi.getPads.mockImplementation(servePages([]));
-    mockApi.getAgencies.mockImplementation(servePages([]));
-    mockApi.getRockets.mockImplementation(servePages([]));
+    serve({ launches: 120 });
+    await store().fetchAllData();
 
-    await useAppStore.getState().fetchAllData();
+    expect(store().timelineRange?.[0].getUTCFullYear()).toBe(1960);
+  });
 
-    const range = useAppStore.getState().timelineRange;
-    expect(range).not.toBeNull();
-    expect(range![0].getUTCFullYear()).toBe(1960);
+  it("shares one in-flight load between concurrent callers", async () => {
+    serve({ pads: 1 });
+    const first = store().fetchAllData();
+    const second = store().fetchAllData();
+
+    expect(second).toBe(first);
+    await first;
+    expect(api.getPads).toHaveBeenCalledTimes(1);
+
+    // Once settled, the next call loads afresh.
+    await store().fetchAllData();
+    expect(api.getPads).toHaveBeenCalledTimes(2);
   });
 
   it("does not retry a request the server actually answered", async () => {
     // A 4xx is a real answer. Retrying it eight times only delays the error,
     // which is why the retry is limited to transient transport failures.
-    mockApi.getPads.mockRejectedValue(new Error("API Error 404: Not Found"));
-    mockApi.getAgencies.mockImplementation(servePages([]));
-    mockApi.getRockets.mockImplementation(servePages([]));
-    mockApi.getLaunches.mockImplementation(servePages([]));
+    serve();
+    vi.mocked(api.getPads).mockRejectedValue(
+      new Error("API Error 404: Not Found"),
+    );
 
-    await useAppStore.getState().fetchAllData();
+    await store().fetchAllData();
 
-    expect(mockApi.getPads).toHaveBeenCalledTimes(1);
-    expect(useAppStore.getState().error).toContain("404");
-    expect(useAppStore.getState().isLoading).toBe(false);
+    expect(api.getPads).toHaveBeenCalledTimes(1);
+    expect(store().error).toContain("404");
+    expect(store().isLoading).toBe(false);
   });
 });

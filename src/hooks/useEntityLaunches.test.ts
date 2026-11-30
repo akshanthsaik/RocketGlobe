@@ -1,23 +1,23 @@
 import { describe, it, expect } from "vitest";
 import { renderHook } from "@testing-library/react";
+import { daysFromNow, makeLaunch } from "../test/factories";
 import { useEntityLaunches } from "./useEntityLaunches";
-import type { Launch } from "../api/types";
-
-const future = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
-const past = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
 
 describe("useEntityLaunches", () => {
-  it("splits an entity's launches into upcoming and past", () => {
-    const launches: Launch[] = [
-      { id: 1, name: "A", pad_id: 5, net: future },
-      { id: 2, name: "B", pad_id: 5, net: past },
-      { id: 3, name: "C", pad_id: 99, net: future }, // different pad, excluded
+  it("splits an entity's launches, newest first, into upcoming and past", () => {
+    const launches = [
+      makeLaunch({ id: 1, pad_id: 5, net: daysFromNow(1) }),
+      makeLaunch({ id: 2, pad_id: 5, net: daysFromNow(-1) }),
+      makeLaunch({ id: 3, pad_id: 99, net: daysFromNow(1) }),
+      makeLaunch({ id: 4, pad_id: 5, net: daysFromNow(9) }),
+      // Undated: one of the entity's launches, but in neither run.
+      makeLaunch({ id: 5, pad_id: 5, net: null }),
     ];
     const { result } = renderHook(() =>
       useEntityLaunches(launches, 5, "pad_id"),
     );
-    expect(result.current.launches.map((l) => l.id)).toEqual([1, 2]);
-    expect(result.current.upcomingLaunches.map((l) => l.id)).toEqual([1]);
+    expect(result.current.launches.map((l) => l.id)).toEqual([4, 1, 2, 5]);
+    expect(result.current.upcomingLaunches.map((l) => l.id)).toEqual([4, 1]);
     expect(result.current.pastLaunches.map((l) => l.id)).toEqual([2]);
   });
 });

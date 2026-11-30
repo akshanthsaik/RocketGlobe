@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import type { Agency, Launch, Pad, Rocket } from "../../../api/types";
+import {
+  makeAgency,
+  makeLaunch,
+  makePad,
+  makeRocket,
+} from "../../../test/factories";
 import {
   DEFAULT_FOCUS_PRIORITY,
   cameraIntentsEqual,
@@ -10,37 +15,11 @@ import {
   type CameraCandidateInput,
 } from "./cameraIntent";
 
-const pad = (id: number, name: string): Pad => ({
-  id,
-  name,
-  latitude: 0,
-  longitude: 0,
-  total_launch_count: 0,
-});
-
-const agency = (id: number, name: string): Agency => ({
-  id,
-  name,
-  is_active: true,
-});
-
-const rocket = (id: number, name: string): Rocket => ({
-  id,
-  name,
-  is_active: true,
-});
-
-const launch = (id: number, fields: Partial<Launch> = {}): Launch => ({
-  id,
-  name: `Launch ${id}`,
-  ...fields,
-});
-
 const PADS = new Map([
-  [1, pad(1, "LC-39A")],
-  [2, pad(2, "SLC-40")],
+  [1, makePad({ id: 1, name: "LC-39A" })],
+  [2, makePad({ id: 2, name: "SLC-40" })],
 ]);
-const AGENCIES = new Map([[7, agency(7, "SpaceX")]]);
+const AGENCIES = new Map([[7, makeAgency({ id: 7, name: "SpaceX" })]]);
 
 const baseInput = (
   overrides: Partial<CameraCandidateInput> = {},
@@ -60,7 +39,9 @@ const baseInput = (
 describe("resolveCameraCandidates", () => {
   it("resolves a selected launch to its pad, naming the operating agency", () => {
     const candidates = resolveCameraCandidates(
-      baseInput({ selectedLaunch: launch(1, { pad_id: 1, agency_id: 7 }) }),
+      baseInput({
+        selectedLaunch: makeLaunch({ id: 1, pad_id: 1, agency_id: 7 }),
+      }),
     );
     expect(candidates.launch).toEqual({
       padId: 1,
@@ -73,7 +54,7 @@ describe("resolveCameraCandidates", () => {
     // A pad carries no operator of its own, so the focus card has nothing
     // truthful to put on the agency line.
     const candidates = resolveCameraCandidates(
-      baseInput({ selectedPad: pad(2, "SLC-40") }),
+      baseInput({ selectedPad: makePad({ id: 2, name: "SLC-40" }) }),
     );
     expect(candidates.pad).toEqual({
       padId: 2,
@@ -84,18 +65,18 @@ describe("resolveCameraCandidates", () => {
 
   it("ignores a launch whose pad is not loaded", () => {
     const candidates = resolveCameraCandidates(
-      baseInput({ selectedLaunch: launch(1, { pad_id: 999 }) }),
+      baseInput({ selectedLaunch: makeLaunch({ id: 1, pad_id: 999 }) }),
     );
     expect(candidates.launch).toBeNull();
   });
 
   it("only offers a rocket target in rockets mode", () => {
     const launches = [
-      launch(1, { rocket_id: 5, pad_id: 1 }),
-      launch(2, { rocket_id: 5, pad_id: 1 }),
-      launch(3, { rocket_id: 5, pad_id: 2 }),
+      makeLaunch({ id: 1, rocket_id: 5, pad_id: 1 }),
+      makeLaunch({ id: 2, rocket_id: 5, pad_id: 1 }),
+      makeLaunch({ id: 3, rocket_id: 5, pad_id: 2 }),
     ];
-    const selectedRocket = rocket(5, "Falcon 9");
+    const selectedRocket = makeRocket({ id: 5, name: "Falcon 9" });
 
     expect(
       resolveCameraCandidates(
@@ -112,8 +93,8 @@ describe("resolveCameraCandidates", () => {
 
   it("only offers a timeline target while the timeline is on in launches mode", () => {
     const timelineLaunches = [
-      launch(1, { pad_id: 1 }),
-      launch(2, { pad_id: 2, agency_id: 7 }),
+      makeLaunch({ id: 1, pad_id: 1 }),
+      makeLaunch({ id: 2, pad_id: 2, agency_id: 7 }),
     ];
 
     expect(
@@ -134,16 +115,18 @@ describe("resolveCameraCandidates", () => {
 describe("mostUsedPadIdForRocket", () => {
   it("picks the pad the rocket has flown from most, not a centroid", () => {
     const launches = [
-      launch(1, { rocket_id: 5, pad_id: 2 }),
-      launch(2, { rocket_id: 5, pad_id: 1 }),
-      launch(3, { rocket_id: 5, pad_id: 1 }),
-      launch(4, { rocket_id: 9, pad_id: 2 }),
+      makeLaunch({ id: 1, rocket_id: 5, pad_id: 2 }),
+      makeLaunch({ id: 2, rocket_id: 5, pad_id: 1 }),
+      makeLaunch({ id: 3, rocket_id: 5, pad_id: 1 }),
+      makeLaunch({ id: 4, rocket_id: 9, pad_id: 2 }),
     ];
     expect(mostUsedPadIdForRocket(launches, 5)).toBe(1);
   });
 
   it("returns null when the rocket has no located launches", () => {
-    expect(mostUsedPadIdForRocket([launch(1, { rocket_id: 5 })], 5)).toBeNull();
+    expect(
+      mostUsedPadIdForRocket([makeLaunch({ id: 1, rocket_id: 5 })], 5),
+    ).toBeNull();
     expect(mostUsedPadIdForRocket([], 5)).toBeNull();
   });
 });

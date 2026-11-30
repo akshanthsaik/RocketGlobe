@@ -156,7 +156,7 @@ async def _crawl_incremental(spec: ResourceSpec, client: LL2Client, db: Session,
     """
     limit = settings.LL2_SYNC_PAGE_LIMIT
     baseline = _resolve_incremental_baseline(db, spec.name, spec.model)
-    fixed = {"limit": limit, "ordering": spec.order_by}
+    fixed = {"limit": limit, "ordering": spec.order_by, **spec.params}
     if baseline is None:
         fixed.update(spec.cold_params())
     fetch = getattr(client, spec.fetch_method)
@@ -211,7 +211,7 @@ async def _crawl_full(
     while True:
         _touch_sync_run(db, run_id, current_resource=spec.name, message=f"Syncing {spec.name} page at offset {offset}")
 
-        data = await fetch(params={"limit": limit, "offset": offset})
+        data = await fetch(params={"limit": limit, "offset": offset, **spec.params})
         results = data.get("results", [])
         if not results:
             break

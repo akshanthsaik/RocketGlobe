@@ -40,14 +40,11 @@ def extract_country_code(country_data) -> Optional[str]:
 
 
 def extract_video_url(item: dict) -> Optional[str]:
-    for key in ("vidURLs", "vid_urls", "vidURL", "video_url", "webcast_url", "webcast"):
-        value = item.get(key)
-        if isinstance(value, str) and value:
-            return value
-        if isinstance(value, list):
-            for candidate in value:
-                if isinstance(candidate, str) and candidate:
-                    return candidate
+    """First webcast link. LL2 2.3.0 sends `vid_urls` as objects (detailed mode only)."""
+    for candidate in item.get("vid_urls") or []:
+        url = candidate.get("url") if isinstance(candidate, dict) else candidate
+        if isinstance(url, str) and url:
+            return url
     return None
 
 
@@ -200,7 +197,5 @@ def map_launch(item: dict, refs: Refs) -> Optional[dict]:
     lsp = item.get("launch_service_provider")
     if isinstance(lsp, dict) and lsp.get("id") and agencies_map.get(lsp.get("id")):
         mapping["agency_id"] = agencies_map.get(lsp.get("id"))
-
-    mapping["raw_data"] = item
 
     return mapping

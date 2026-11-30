@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 
 from alembic.config import Config
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 from alembic import command
 from app.core.config import settings
@@ -35,3 +35,18 @@ def run_migrations() -> None:
         command.stamp(config, _UNVERSIONED_BASELINE)
 
     command.upgrade(config, "head")
+    _reclaim_space()
+
+
+def _reclaim_space() -> None:
+    """SQLite keeps the pages a dropped column or table freed. Give them back
+    once a migration has left more than a quarter of the file empty."""
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        free = connection.execute(text("PRAGMA freelist_count")).scalar() or 0
+        total = connection.execute(text("PRAGMA page_count")).scalar() or 0
+        if total and free / total > 0.25:
+            logger.info("Reclaiming %s free pages of %s", free, total)
+            connection.execute(text("VACUUM"))
+            connection.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))

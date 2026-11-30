@@ -51,6 +51,7 @@ def test_cold_crawl_is_windowed_and_stores_launches_with_references(ll2, db):
 
     request = ll2.requests_to("launches")[0]
     assert request["ordering"] == "last_updated" and "net__gte" in request
+    assert request["mode"] == "detailed"  # the only mode carrying webcast links
     assert "last_updated__gte" not in request
 
     stored = db.query(Launch).one()

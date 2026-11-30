@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base, TimestampMixin
@@ -33,5 +33,3 @@ class Launch(Base, TimestampMixin):
     pad = relationship("Pad", backref="launches")
     rocket = relationship("Rocket", backref="launches")
     agency = relationship("Agency", backref="launches")
-
-    raw_data = Column(JSON)

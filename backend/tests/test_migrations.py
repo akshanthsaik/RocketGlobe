@@ -34,6 +34,7 @@ def test_an_empty_database_is_built_to_head(fresh_db):
 
     columns = {c["name"] for c in inspect(fresh_db).get_columns("launches")}
     assert {"status_id", "status_abbrev"} <= columns
+    assert "raw_data" not in columns
 
 
 def test_an_unversioned_database_is_stamped_upgraded_and_backfilled(fresh_db):

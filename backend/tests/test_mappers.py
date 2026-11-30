@@ -63,7 +63,7 @@ def test_map_rocket_resolves_manufacturer_only_when_known():
     assert mapping["family"] == "Falcon"
 
 
-def test_map_launch_resolves_fks_and_keeps_raw_data():
+def test_map_launch_resolves_fks_status_and_webcast():
     item = {
         "id": "abc-123",
         "name": "L",
@@ -73,7 +73,7 @@ def test_map_launch_resolves_fks_and_keeps_raw_data():
         "launch_service_provider": {"id": 3},
         "mission": {"name": "M", "type": {"name": "Comms"}, "orbit": {"name": "GTO"}},
         "image": {"image_url": "https://example/img.png"},
-        "vidURLs": ["https://example/live"],
+        "vid_urls": [{"priority": 10, "url": "https://example/live"}],
     }
     mapping = map_launch(item, {"pads": {1: 10}, "rockets": {2: 20}, "agencies": {}})
 
@@ -85,4 +85,4 @@ def test_map_launch_resolves_fks_and_keeps_raw_data():
     assert mapping["image_url"] == "https://example/img.png"
     assert mapping["video_url"] == "https://example/live"
     assert mapping["webcast_live"] is None
-    assert mapping["raw_data"] is item
+    assert "raw_data" not in mapping

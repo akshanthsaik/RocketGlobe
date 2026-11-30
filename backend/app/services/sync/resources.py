@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Optional
 
@@ -45,6 +45,8 @@ class ResourceSpec:
     updated_key: Optional[str] = None
     # Extra params for an incremental crawl that has no baseline yet.
     cold_params: Callable[[], dict] = _no_params
+    # Sent with every request for this resource.
+    params: dict = field(default_factory=dict)
     # Temporarily retunes the client; returns the function that restores it.
     widen_budget: Optional[Callable[[Any], RestoreBudget]] = None
 
@@ -176,5 +178,8 @@ LAUNCHES = ResourceSpec(
     order_by="last_updated",
     updated_key="last_updated",
     cold_params=_recent_launch_window,
+    # Detailed mode is the only one carrying webcast links (`vid_urls`), and it
+    # embeds full agency and rocket records; it costs the same one request.
+    params={"mode": "detailed"},
     widen_budget=_widen_launch_budget,
 )

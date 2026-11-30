@@ -117,7 +117,7 @@ describe("getFilteredLaunches", () => {
 describe("getActiveLaunches", () => {
   const staged = [
     makeLaunch({ id: 1, status_abbrev: "TBD", net: daysFromNow(9) }),
-    makeLaunch({ id: 2, status_abbrev: "Success", net: PAST }),
+    makeLaunch({ id: 2, status_abbrev: "Success", net: daysFromNow(-9) }),
     makeLaunch({
       id: 3,
       status_abbrev: "TBD",
@@ -125,13 +125,25 @@ describe("getActiveLaunches", () => {
       orbit: "LEO",
     }),
     makeLaunch({ id: 4, status_abbrev: "Success", net: PAST, orbit: "LEO" }),
+    makeLaunch({ id: 5, status_abbrev: "Go", net: daysFromNow(6) }),
+    makeLaunch({ id: 6, status_abbrev: "Go", net: daysFromNow(1) }),
   ];
 
-  it("picks the stage's subset newest first; the chronological variant is oldest first", () => {
-    const stageQuery = { ...query(staged), stage: "upcoming" as const };
-    expect(ids(getActiveLaunches(stageQuery))).toEqual([1, 3]);
-    expect(ids(getActiveLaunchesChronological(stageQuery))).toEqual([3, 1]);
-  });
+  it.each<[LaunchStage, number[], number[]]>([
+    // Launches still to fly lead with the soonest; flown ones with the latest.
+    ["upcoming", [3, 1], [3, 1]],
+    ["decided", [6, 5], [6, 5]],
+    ["previous", [4, 2], [2, 4]],
+  ])(
+    "orders %s as %j; the chronological variant is always oldest first",
+    (stage, listed, chronological) => {
+      const stageQuery = { ...query(staged), stage };
+      expect(ids(getActiveLaunches(stageQuery))).toEqual(listed);
+      expect(ids(getActiveLaunchesChronological(stageQuery))).toEqual(
+        chronological,
+      );
+    },
+  );
 
   it("keeps orbit independent of the stage axis", () => {
     // Orbit describes the mission, so the same value has to select across

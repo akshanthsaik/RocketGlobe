@@ -285,11 +285,18 @@ export function getFilteredLaunches(query: LaunchQuery): Launch[] {
   return filtered.sort(byNetDesc);
 }
 
+/** Soonest first for launches still to fly, latest first for flown ones. */
+const STAGE_ORDER: Record<LaunchStage, (a: Launch, b: Launch) => number> = {
+  upcoming: byNetAsc,
+  decided: byNetAsc,
+  previous: byNetDesc,
+};
+
 export const getActiveLaunches = (query: StageQuery): Launch[] =>
   getFilteredLaunches({
     ...query,
     launches: launchesInStage(query.launches, query.stage),
-  });
+  }).sort(STAGE_ORDER[query.stage]);
 
 /** Active launches oldest first, the order the globe follows during playback. */
 export const getActiveLaunchesChronological = (query: StageQuery): Launch[] =>

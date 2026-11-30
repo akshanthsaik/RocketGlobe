@@ -10,14 +10,25 @@ vi.mock("../../api/sync", () => ({
   getSyncStatus: vi.fn(),
 }));
 
-/** Just enough of a fetch Response for useSync to read. */
+/** A real Response, so a second read of its body fails as it would in the app. */
 const reply = (status: number, body: unknown = {}) =>
-  ({
+  new Response(typeof body === "string" ? body : JSON.stringify(body), {
     status,
-    ok: status >= 200 && status < 300,
-    json: async () => body,
-    text: async () => "",
-  }) as Response;
+  });
+
+const running = () =>
+  reply(200, makeSyncStatus({ is_sync_running: true, run: makeSyncRun() }));
+const succeeded = () =>
+  reply(
+    200,
+    makeSyncStatus({
+      run: makeSyncRun({
+        is_active: false,
+        status: "success",
+        stats: { launches: 12 },
+      }),
+    }),
+  );
 
 const fetchAllData = vi.fn(async () => {});
 
@@ -35,24 +46,8 @@ describe("useSync", () => {
   it("polls an accepted run until it succeeds, then reloads data", async () => {
     vi.mocked(startSync).mockResolvedValue(reply(202, { run_id: "run-7" }));
     vi.mocked(getSyncStatus)
-      .mockResolvedValueOnce(
-        reply(
-          200,
-          makeSyncStatus({ is_sync_running: true, run: makeSyncRun() }),
-        ),
-      )
-      .mockResolvedValueOnce(
-        reply(
-          200,
-          makeSyncStatus({
-            run: makeSyncRun({
-              is_active: false,
-              status: "success",
-              stats: { launches: 12 },
-            }),
-          }),
-        ),
-      );
+      .mockResolvedValueOnce(running())
+      .mockResolvedValueOnce(succeeded());
     const { result } = renderHook(() => useSync());
 
     await act(() => result.current.sync());
@@ -101,9 +96,48 @@ describe("useSync", () => {
     expect(startSync).toHaveBeenCalledTimes(2);
   });
 
-  it("stops polling and reports a failed status check", async () => {
+  it("waits for a slow status response before polling again", async () => {
+    vi.mocked(startSync).mockResolvedValue(reply(202, { run_id: "run-7" }));
+    let answer: (response: Response) => void = () => {};
+    vi.mocked(getSyncStatus)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce(succeeded());
+    const { result } = renderHook(() => useSync());
+
+    await act(() => result.current.sync());
+    await poll();
+    await poll();
+    await poll();
+    expect(getSyncStatus).toHaveBeenCalledOnce();
+
+    await act(async () => answer(running()));
+    await poll();
+    expect(getSyncStatus).toHaveBeenCalledTimes(2);
+    expect(result.current.isSyncing).toBe(false);
+  });
+
+  it("rides out a failed poll and still finishes the run", async () => {
+    vi.mocked(startSync).mockResolvedValue(reply(202, { run_id: "run-7" }));
+    vi.mocked(getSyncStatus)
+      .mockResolvedValueOnce(reply(500))
+      .mockResolvedValueOnce(succeeded());
+    const { result } = renderHook(() => useSync());
+
+    await act(() => result.current.sync());
+    await poll();
+    expect(result.current.isSyncing).toBe(true);
+
+    await poll();
+    expect(fetchAllData).toHaveBeenCalledOnce();
+    expect(result.current.feedback).toEqual({
+      type: "success",
+      message: "Synced 12 launches.",
+    });
+  });
+
+  it("gives up after three consecutive failed status checks", async () => {
     vi.mocked(startSync).mockResolvedValue(reply(409, { run_id: "run-3" }));
-    vi.mocked(getSyncStatus).mockResolvedValue(reply(500));
+    vi.mocked(getSyncStatus).mockImplementation(async () => reply(500));
     const { result } = renderHook(() => useSync());
 
     await act(() => result.current.sync());
@@ -111,11 +145,26 @@ describe("useSync", () => {
 
     await poll();
     await poll();
-    expect(getSyncStatus).toHaveBeenCalledOnce();
+    expect(result.current.isSyncing).toBe(true);
+
+    await poll();
+    await poll();
+    expect(getSyncStatus).toHaveBeenCalledTimes(3);
     expect(result.current.isSyncing).toBe(false);
     expect(result.current.feedback).toEqual({
       type: "error",
       message: "Failed to poll sync status.",
+    });
+  });
+
+  it("reports a failed start with the raw body when it is not JSON", async () => {
+    vi.mocked(startSync).mockResolvedValue(reply(500, "Internal Server Error"));
+    const { result } = renderHook(() => useSync());
+
+    await act(() => result.current.sync());
+    expect(result.current.feedback).toEqual({
+      type: "error",
+      message: "Failed to start sync: Internal Server Error",
     });
   });
 });

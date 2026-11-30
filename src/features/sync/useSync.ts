@@ -20,6 +20,13 @@ interface SyncFeedback {
 const POLL_INTERVAL_MS = 3000;
 /** Sixty minutes of polling. */
 const MAX_POLLS = 1200;
+/** Consecutive failed polls tolerated before tracking is abandoned. */
+const MAX_FAILED_POLLS = 3;
+
+/** One run's polling; replaced or cleared to cancel it, even mid-request. */
+interface PollHandle {
+  timer: ReturnType<typeof setTimeout> | null;
+}
 
 /**
  * Starts a backend sync, polls its run until it ends, and tracks the LL2
@@ -35,13 +42,11 @@ export function useSync() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const activePoll = useRef<PollHandle | null>(null);
 
   const stopPolling = () => {
-    if (pollTimer.current) {
-      clearInterval(pollTimer.current);
-      pollTimer.current = null;
-    }
+    if (activePoll.current?.timer) clearTimeout(activePoll.current.timer);
+    activePoll.current = null;
   };
 
   const showFeedback = (
@@ -71,7 +76,8 @@ export function useSync() {
   useEffect(
     () => () => {
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-      if (pollTimer.current) clearInterval(pollTimer.current);
+      if (activePoll.current?.timer) clearTimeout(activePoll.current.timer);
+      activePoll.current = null;
     },
     [],
   );
@@ -125,31 +131,59 @@ export function useSync() {
   };
 
   const pollRun = (runId: string | null) => {
+    const handle: PollHandle = { timer: null };
+    activePoll.current = handle;
     let polls = 0;
-    pollTimer.current = setInterval(async () => {
-      try {
-        polls += 1;
-        if (polls > MAX_POLLS) {
-          stopPolling();
-          setIsSyncing(false);
-          showFeedback("error", "Sync status polling timed out.", 10000);
-          return;
-        }
+    let failedPolls = 0;
 
+    const isCancelled = () => activePoll.current !== handle;
+    // Chained, not an interval, so a slow reply never overlaps the next poll.
+    const scheduleNext = () => {
+      handle.timer = setTimeout(pollOnce, POLL_INTERVAL_MS);
+    };
+
+    const pollOnce = async () => {
+      handle.timer = null;
+      polls += 1;
+      if (polls > MAX_POLLS) {
+        stopPolling();
+        setIsSyncing(false);
+        showFeedback("error", "Sync status polling timed out.", 10000);
+        return;
+      }
+
+      let data: SyncStatusResponse;
+      try {
         const response = await getSyncStatus(runId);
         if (!response.ok) {
           throw new Error(`Status check failed: ${response.status}`);
         }
-        const data: SyncStatusResponse = await response.json();
-        setRun(data?.run ?? null);
-        if (!data.is_sync_running) await finishRun(data);
+        data = await response.json();
+        if (!data || typeof data !== "object") {
+          throw new Error("Malformed sync status response");
+        }
       } catch (error) {
+        if (isCancelled()) return;
         console.error("Failed while polling sync status", error);
+        failedPolls += 1;
+        if (failedPolls < MAX_FAILED_POLLS) {
+          scheduleNext();
+          return;
+        }
         stopPolling();
         setIsSyncing(false);
         showFeedback("error", "Failed to poll sync status.", 10000);
+        return;
       }
-    }, POLL_INTERVAL_MS);
+
+      if (isCancelled()) return;
+      failedPolls = 0;
+      setRun(data.run ?? null);
+      if (data.is_sync_running) scheduleNext();
+      else await finishRun(data);
+    };
+
+    scheduleNext();
   };
 
   const sync = async () => {
@@ -165,7 +199,9 @@ export function useSync() {
     try {
       stopPolling();
       const response = await startSync();
-      const payload = await response.json().catch(() => ({}));
+      // A body reads only once; the raw text is the fallback error message.
+      const bodyText = await response.text().catch(() => "");
+      const payload = parseJsonObject(bodyText);
 
       // Drop the previous run so its stages do not flash before the first poll.
       setRun(null);
@@ -189,8 +225,8 @@ export function useSync() {
         showFeedback("success", "Sync request completed.", 6000);
       } else if (response.status === 429) {
         const retrySeconds =
-          toPositiveSeconds(payload?.retry_after_seconds) ??
-          parseRetrySecondsFromReason(String(payload?.message || ""));
+          toPositiveSeconds(payload.retry_after_seconds) ??
+          parseRetrySecondsFromReason(String(payload.message || ""));
         if (retrySeconds) {
           startCooldown(retrySeconds);
           showFeedback(
@@ -203,9 +239,7 @@ export function useSync() {
         }
       } else {
         const errorText =
-          typeof payload?.detail === "string"
-            ? payload.detail
-            : await response.text();
+          typeof payload.detail === "string" ? payload.detail : bodyText;
         console.error(
           `Failed to trigger sync: ${errorText || response.status}`,
         );
@@ -224,4 +258,15 @@ export function useSync() {
   };
 
   return { sync, isSyncing, run, feedback, isCoolingDown, cooldownSeconds };
+}
+
+function parseJsonObject(text: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
 }

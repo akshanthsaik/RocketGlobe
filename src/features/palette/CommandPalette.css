@@ -1,0 +1,148 @@
+/* Anchored high, Spotlight-style, so results grow downward without the input
+   moving as they change. */
+.palette-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh var(--space-5) var(--space-5);
+  background: var(--color-bg-overlay);
+  animation: fade-in var(--transition-base);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  max-height: min(560px, 76vh);
+  background: var(--color-bg);
+  border: var(--rule-shell);
+  box-shadow: var(--shadow-xl);
+}
+
+.palette-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  border-bottom: var(--rule-section);
+  color: var(--color-text-muted);
+}
+
+.palette-input-row svg {
+  flex: none;
+}
+
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--type-row);
+}
+
+/* The input is the dialog's only focus stop and always holds the caret, so a
+   ring around it would only repeat the dialog's own frame. */
+.palette-input:focus-visible {
+  outline: none;
+}
+
+.palette-input::placeholder {
+  color: var(--color-text-dim);
+}
+
+.palette-key {
+  font: var(--font-label);
+  color: var(--color-text-muted);
+}
+
+.palette-results {
+  overflow-y: auto;
+  padding-bottom: var(--space-2);
+}
+
+.palette-group-heading {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  font: var(--font-label);
+  color: var(--color-text-muted);
+}
+
+/* The active row takes the selected list row's accent edge. */
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-left: var(--edge-width) solid transparent;
+  cursor: pointer;
+}
+
+.palette-option.active {
+  background: var(--color-surface);
+  border-left-color: var(--color-accent);
+}
+
+.palette-option[aria-disabled="true"] {
+  cursor: default;
+}
+
+.palette-option-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.palette-option-title,
+.palette-option-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-option-title {
+  font-size: var(--type-row);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.palette-option[aria-disabled="true"] .palette-option-title {
+  color: var(--color-text-dim);
+}
+
+.palette-option-subtitle {
+  font: var(--font-label);
+  color: var(--color-text-muted);
+}
+
+.palette-option-kind {
+  flex: none;
+  font: var(--font-label);
+  color: var(--color-text-dim);
+}
+
+.palette-empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  font-size: var(--type-body);
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette-scrim {
+    animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .palette-scrim {
+    padding: var(--space-3);
+  }
+}

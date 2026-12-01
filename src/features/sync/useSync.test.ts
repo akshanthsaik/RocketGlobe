@@ -96,6 +96,17 @@ describe("useSync", () => {
     expect(startSync).toHaveBeenCalledTimes(2);
   });
 
+  it("starts the cooldown without a banner when a quiet sync is refused", async () => {
+    vi.mocked(startSync).mockResolvedValue(
+      reply(429, { retry_after_seconds: 120 }),
+    );
+    const { result } = renderHook(() => useSync());
+
+    await act(() => result.current.sync({ quiet: true }));
+    expect(result.current.isCoolingDown).toBe(true);
+    expect(result.current.feedback).toBeNull();
+  });
+
   it("waits for a slow status response before polling again", async () => {
     vi.mocked(startSync).mockResolvedValue(reply(202, { run_id: "run-7" }));
     let answer: (response: Response) => void = () => {};
@@ -176,7 +187,7 @@ describe("useSync", () => {
       ),
     );
     const { result } = renderHook(() => useSync());
-    expect(result.current.lastSyncedAt).toBeNull();
+    expect(result.current.lastSyncedAt).toBeUndefined();
 
     await act(async () => seedStore({ lastRefresh: new Date() }));
     expect(result.current.lastSyncedAt).toBe("2026-11-30T09:30:00+00:00");

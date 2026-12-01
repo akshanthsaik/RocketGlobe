@@ -1,6 +1,6 @@
 import type { Agency, Launch, Pad, Rocket } from "../../api/types";
 import { formatDateParts } from "../../domain/format";
-import { getLaunchChip } from "../../domain/launches/chip";
+import { isDateFixed } from "../../domain/launches/chip";
 import { splitLaunchName } from "../../domain/launches/name";
 import { Pressable } from "../../ui/Pressable";
 import { StatusChip } from "./StatusChip";
@@ -27,8 +27,7 @@ export function LaunchCard({
 }: LaunchCardProps) {
   const { vehicle, mission } = splitLaunchName(launch.name);
   const date = formatDateParts(launch.net);
-  // A pending status (TBD/TBC) means the feed has only fixed the month.
-  const dateFixed = getLaunchChip(launch).variant !== "pending";
+  const dateFixed = isDateFixed(launch);
 
   const meta = [
     vehicle ?? (rocket ? rocket.full_name || rocket.name : null),

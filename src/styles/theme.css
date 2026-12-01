@@ -149,13 +149,6 @@
    Narrows on phones below. */
   --gutter: var(--space-4);
 
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-full: 0;
-
   --header-height: 64px;
   --header-height-mobile: 56px;
   /* About a quarter of the window, so the globe keeps most of it at any size. */

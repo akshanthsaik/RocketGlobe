@@ -88,7 +88,7 @@ flowchart TB
 - API base URL is `VITE_API_BASE_URL` and defaults to `http://127.0.0.1:8000/api`.
 - Initial data bootstrap retries API reads (up to 8 attempts) to tolerate backend startup lag.
 - Dev server runs on `http://localhost:1420` in Tauri dev mode.
-- Layout (imports flow downward): `src/api/` (the only code that calls the backend), `src/domain/` (pure logic: launch stages, filters, schedule, history, formatting, sync stats), `src/store/` (one Zustand store from four slices), `src/hooks/`, `src/ui/` (design-system primitives), `src/entities/<kind>/` (each entity's list, detail view and registry module), `src/features/` (`sidebar`, `globe`, `timeline`, `sync`, `shell`).
+- Layout (imports flow downward): `src/api/` (the only code that calls the backend), `src/domain/` (pure logic: launch stages, filters, schedule, history, formatting, sync stats), `src/store/` (one Zustand store from four slices), `src/hooks/`, `src/ui/` (design-system primitives), `src/entities/<kind>/` (each entity's list, detail view and registry module), `src/features/` (`sidebar`, `globe`, `timeline`, `sync`, `shell`, `palette` for Ctrl+K search, `update` for the auto-updater).
 - ESLint (`eslint.config.js`) + Prettier + `tsc --noEmit` for static checks; Vitest for tests (see Testing below).
 
 **Backend**
@@ -112,8 +112,9 @@ flowchart TB
 
 Add features by registering them, not by editing switch statements:
 
-- **Entity kind** (e.g. astronauts): add `src/entities/<kind>/` with its list view, detail view and an `EntityModule`, then register it in `src/entities/registry.ts`. The sidebar, breadcrumbs, header navigation and globe stats read from the registry.
+- **Entity kind** (e.g. astronauts): add `src/entities/<kind>/` with its list view, detail view and an `EntityModule`, then register it in `src/entities/registry.ts`. The sidebar, breadcrumbs, header navigation, globe stats and the Ctrl+K search read from the registry; the module's `search` field maps an item to its title, subtitle and search terms.
 - **Launch filter**: add a field to `LaunchFilters` and one entry to `LAUNCH_FILTERS` in `src/domain/launches/filters.ts`. The filter bar, active-filter count, list and globe markers all pick it up, because `getFilteredLaunches` is the single filtering implementation.
+- **Palette command**: add one entry to `COMMANDS` in `src/features/palette/commands.ts` (label, keywords, `run`, and optionally `unavailable` to grey it out with a reason).
 - **LL2 resource**: add a mapper in `backend/app/services/sync/mappers.py` and a `ResourceSpec` in `backend/app/services/sync/resources.py`.
 - **Canvas colours** live in `src/features/globe/palette.ts` (WebGL cannot read CSS variables); everything else uses the tokens in `src/styles/theme.css`.
 
@@ -178,6 +179,7 @@ LL2's anonymous tier allows 15 requests per hour (more with a Patreon key, `LL2_
 - **References come with launches.** Each launch embeds its pad (complete, upserted), rocket configuration and provider agency (stubs, inserted only when missing), so a launch never points at a pad the pads crawl has not reached.
 - **Static resources are full reads.** LL2 has no change filter for agencies, pads or launcher configurations and silently ignores unknown ones, so they are re-read in full at most every `LL2_STATIC_RESOURCES_MIN_INTERVAL` (a week), after launches, and only when the remaining budget covers the read.
 - **A 429 stops the run.** Waits longer than the client's maximum fail fast with the real LL2 wait, which is stored in `run.stats._rate_limited` and shown as a cooldown; bookmarks are left where the last committed page put them.
+- **Automatic sync.** The app starts a sync on its own when the last `success` or `partial` run finished more than 6 hours ago (`src/domain/sync/schedule.ts`): once the backend has reported that time, and again every 30 minutes. It waits for the startup update check, never runs in dev builds (so `tauri dev` never spends the production quota), and skips while a sync runs or a cooldown is active. A 429 on an automatic sync only starts the cooldown, without a banner (`src/features/sync/useAutoSync.ts`).
 - A DB-level lock (`sync_state`) prevents concurrent syncs; stale locks and runs are recovered on startup and before admin sync actions. `GET /admin/sync-status?lightweight=true` skips the row counts for cheap polling.
 
 Run status values (`sync_runs.status`):

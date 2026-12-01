@@ -1,0 +1,25 @@
+/* Neutral beside Sync, which keeps the header's only accent. Same height and
+   2px frame as the Sync button so the action cell reads as one row. */
+.search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 2px solid var(--color-neutral-800);
+  border-radius: 0;
+  color: var(--color-text-3);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.search-btn:hover {
+  background: var(--color-surface);
+  border-color: var(--color-neutral-700);
+  color: var(--color-text);
+}

@@ -5,7 +5,7 @@ import {
   formatDateParts,
 } from "../../domain/format";
 import { getCountryLabel } from "../../domain/geo/countries";
-import { getLaunchChip } from "../../domain/launches/chip";
+import { isDateFixed } from "../../domain/launches/chip";
 import { splitLaunchName } from "../../domain/launches/name";
 import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { FactList } from "../../features/sidebar/detail/FactList";
@@ -39,8 +39,7 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
 
   const { vehicle, mission } = splitLaunchName(launch.name);
   const date = formatDateParts(launch.net);
-  // A pending status (TBD/TBC) means the feed has only fixed the month.
-  const dateFixed = getLaunchChip(launch).variant !== "pending";
+  const dateFixed = isDateFixed(launch);
   const windowNote = describeWindow(launch);
 
   const missionFacts = presentFacts([

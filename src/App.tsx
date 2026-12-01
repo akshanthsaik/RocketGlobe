@@ -5,6 +5,7 @@ import { Header } from "./features/shell/Header";
 import { StartupNotice } from "./features/shell/StartupNotice";
 import { WelcomeScreen } from "./features/shell/WelcomeScreen";
 import { Sidebar } from "./features/sidebar/Sidebar";
+import { SyncProvider } from "./features/sync/SyncProvider";
 import { Timeline } from "./features/timeline/Timeline";
 import { UpdateDialog } from "./features/update/UpdateDialog";
 import { useAppStore } from "./store";
@@ -52,39 +53,41 @@ function App() {
   const isColdStart = isLoading && lastRefresh === null;
 
   return (
-    <div className="app">
-      <Header />
+    <SyncProvider>
+      <div className="app">
+        <Header />
 
-      <div className={`main-container${isColdStart ? "" : " content-ready"}`}>
-        <Sidebar />
+        <div className={`main-container${isColdStart ? "" : " content-ready"}`}>
+          <Sidebar />
 
-        {/* The globe and the timeline share a column: the timeline takes
+          {/* The globe and the timeline share a column: the timeline takes
             height from the globe rather than floating over the part of it
             you are scrubbing. */}
-        <div className="globe-column">
-          <Globe />
-          <AnimatePresence>
-            {showTimeline && <Timeline key="launch-timeline" />}
-          </AnimatePresence>
+          <div className="globe-column">
+            <Globe />
+            <AnimatePresence>
+              {showTimeline && <Timeline key="launch-timeline" />}
+            </AnimatePresence>
+          </div>
         </div>
-      </div>
 
-      {/* A first run shows the welcome screen instead of the startup notice —
+        {/* A first run shows the welcome screen instead of the startup notice —
           data loads silently behind it either way, so by the time "Get
           started" is clicked there is usually nothing left to wait for. */}
-      {showWelcome ? (
-        <WelcomeScreen onDismiss={dismissWelcome} />
-      ) : (
-        /* The shell renders immediately either way — a desktop app reading a
+        {showWelcome ? (
+          <WelcomeScreen onDismiss={dismissWelcome} />
+        ) : (
+          /* The shell renders immediately either way — a desktop app reading a
            local database starts cold, not slow, so a full-screen takeover
            overstates the wait. Both notices sit over the chrome instead. */
-        (isColdStart || error) && (
-          <StartupNotice error={error} onRetry={fetchAllData} />
-        )
-      )}
+          (isColdStart || error) && (
+            <StartupNotice error={error} onRetry={fetchAllData} />
+          )
+        )}
 
-      <UpdateDialog />
-    </div>
+        <UpdateDialog />
+      </div>
+    </SyncProvider>
   );
 }
 

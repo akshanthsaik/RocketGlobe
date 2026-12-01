@@ -3,8 +3,9 @@ import { formatDate, formatTimeAgo } from "../../domain/format";
 import { formatWait } from "../../domain/sync/retry";
 import { useAppStore } from "../../store";
 import { Icon } from "../../ui/Icon";
+import { PaletteLauncher } from "../palette/PaletteLauncher";
 import { SyncStrip } from "../sync/SyncStrip";
-import { useSync } from "../sync/useSync";
+import { useSyncContext } from "../sync/syncContext";
 import "./Header.css";
 
 const MODES = ENTITY_ORDER.map((kind) => {
@@ -27,7 +28,7 @@ export function Header() {
     cooldownSeconds,
     lastSyncedAt,
     nowMs,
-  } = useSync();
+  } = useSyncContext();
 
   const syncStatus = isSyncing
     ? "Syncing"
@@ -69,10 +70,11 @@ export function Header() {
         </nav>
 
         <div className="header-actions">
+          <PaletteLauncher />
           <button
             className="sync-btn"
             type="button"
-            onClick={sync}
+            onClick={() => sync()}
             disabled={isSyncing || isCoolingDown}
             title="Fetch new data from Launch Library 2. Runs in the background and can take several minutes."
           >

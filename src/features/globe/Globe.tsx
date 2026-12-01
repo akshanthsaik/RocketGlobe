@@ -20,6 +20,7 @@ import { Attribution } from "./overlays/Attribution";
 import { GlobeControls } from "./overlays/GlobeControls";
 import { GlobeStats } from "./overlays/GlobeStats";
 import { Legend } from "./overlays/Legend";
+import { NextLaunch } from "./overlays/NextLaunch";
 import { PadFocusCard } from "./overlays/PadFocusCard";
 import { PadInsetView } from "./overlays/PadInsetView";
 import { useGlobeViewer } from "./viewer/useGlobeViewer";
@@ -212,7 +213,10 @@ export function Globe() {
     <div className="globe-container">
       <div ref={containerRef} className="cesium-viewer" />
       <div className="globe-overlays">
-        <GlobeStats />
+        <div className="globe-corner-top-left">
+          <NextLaunch />
+          <GlobeStats />
+        </div>
         <GlobeControls onResetView={resetView} />
         <Legend mode={globeMode} />
 

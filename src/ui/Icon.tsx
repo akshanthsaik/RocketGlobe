@@ -12,6 +12,7 @@ import {
   ArrowCounterClockwise,
   CaretLeft,
   CaretRight,
+  MagnifyingGlass,
 } from "@phosphor-icons/react";
 
 type IconName =
@@ -25,7 +26,8 @@ type IconName =
   | "timeline-next"
   | "timeline-reset"
   | "back"
-  | "forward";
+  | "forward"
+  | "search";
 
 type PhosphorIcon = typeof List;
 
@@ -41,6 +43,7 @@ const COMPONENTS: Record<IconName, PhosphorIcon> = {
   "timeline-reset": ArrowCounterClockwise,
   back: CaretLeft,
   forward: CaretRight,
+  search: MagnifyingGlass,
 };
 
 interface IconProps extends Omit<ComponentProps<PhosphorIcon>, "weight"> {

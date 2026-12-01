@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getLaunchChip } from "./chip";
+import { getLaunchChip, isDateFixed } from "./chip";
 
 const chipFor = (status_abbrev: string | null, status = "Display name") =>
   getLaunchChip({ status_abbrev, status });
@@ -39,5 +39,14 @@ describe("getLaunchChip", () => {
 
   it("has no tooltip when there is no display name either", () => {
     expect(getLaunchChip({ status_abbrev: null, status: null }).raw).toBeNull();
+  });
+});
+
+describe("isDateFixed", () => {
+  it("is false only while LL2 has fixed just the month", () => {
+    expect(isDateFixed({ status: null, status_abbrev: "TBD" })).toBe(false);
+    expect(isDateFixed({ status: null, status_abbrev: "TBC" })).toBe(false);
+    expect(isDateFixed({ status: null, status_abbrev: "Go" })).toBe(true);
+    expect(isDateFixed({ status: null, status_abbrev: "Success" })).toBe(true);
   });
 });

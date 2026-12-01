@@ -1,10 +1,6 @@
-/* Top-left of the globe pane: one numeral and its label, unboxed, so the
-   globe shows through around it. */
-.globe-overlays .globe-stat {
-  position: absolute;
-  top: var(--overlay-gutter);
-  left: var(--overlay-gutter);
-  z-index: var(--z-legend);
+/* One numeral and its label, unboxed, so the globe shows through around it.
+   Globe.css places it in the top-left corner. */
+.globe-stat {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
@@ -25,11 +21,4 @@
   font: var(--font-label);
   color: var(--color-text-muted);
   white-space: nowrap;
-}
-
-@media (max-width: 767px) {
-  .globe-overlays .globe-stat {
-    top: var(--space-3);
-    left: var(--space-3);
-  }
 }

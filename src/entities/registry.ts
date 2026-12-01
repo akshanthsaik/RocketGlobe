@@ -1,9 +1,21 @@
 import type { ComponentType } from "react";
+import type { Agency, Pad, Rocket } from "../api/types";
+import type { SearchDocument } from "../domain/search/search";
 import { agencyModule } from "./agency";
 import type { EntityByKind, EntityKind, GlobeMode } from "./kinds";
 import { launchModule } from "./launch";
 import { padModule } from "./pad";
 import { rocketModule } from "./rocket";
+
+/** Lookups a search document can draw on beyond the item itself. */
+export interface SearchContext {
+  padById: Map<number, Pad>;
+  rocketById: Map<number, Rocket>;
+  agencyById: Map<number, Agency>;
+  nowMs: number;
+}
+
+export type SearchFields = Omit<SearchDocument, "key" | "kind">;
 
 /** Everything the app shell needs to know about one entity kind. */
 export interface EntityModule<K extends EntityKind> {
@@ -18,6 +30,12 @@ export interface EntityModule<K extends EntityKind> {
   title: (item: EntityByKind[K]) => string;
   ListView: ComponentType;
   DetailView: ComponentType<{ item: EntityByKind[K] }>;
+  /** How the command palette finds this kind. */
+  search: {
+    /** Singular kind name, shown quietly on each result. */
+    label: string;
+    document: (item: EntityByKind[K], context: SearchContext) => SearchFields;
+  };
 }
 
 /** Registered kinds. Adding a kind means adding it here and to ENTITY_ORDER. */

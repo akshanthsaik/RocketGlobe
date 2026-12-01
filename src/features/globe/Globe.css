@@ -67,6 +67,20 @@
   pointer-events: none;
 }
 
+/* The next launch over the mode total, both unboxed. The right inset keeps
+   clear of the GlobeControls column so the two corners never meet. */
+.globe-corner-top-left {
+  position: absolute;
+  top: var(--overlay-gutter);
+  left: var(--overlay-gutter);
+  right: calc(var(--overlay-gutter) + 180px);
+  z-index: var(--z-legend);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
 /* The pad card or inset, when shown, stacked on the data credit. The credit
    has no box, so it needs real space below the inset's frame, not a 2px seam. */
 .globe-corner-bottom-right {
@@ -81,6 +95,13 @@
 }
 
 @media (max-width: 767px) {
+  /* The controls are icons alone at this width, so less room is held. */
+  .globe-corner-top-left {
+    top: var(--space-3);
+    left: var(--space-3);
+    right: calc(var(--space-3) + 56px);
+  }
+
   .globe-corner-bottom-right {
     right: var(--space-3);
     bottom: var(--space-3);

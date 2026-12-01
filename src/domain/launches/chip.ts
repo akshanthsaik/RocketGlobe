@@ -41,3 +41,10 @@ export function getLaunchChip(
     (launch.status_abbrev && CHIPS[launch.status_abbrev]) || UNRECORDED;
   return { ...chip, raw: launch.status ?? null };
 }
+
+/** TBD/TBC: LL2 has fixed only the month, so no day or time should show. */
+export function isDateFixed(
+  launch: Pick<Launch, "status" | "status_abbrev">,
+): boolean {
+  return getLaunchChip(launch).variant !== "pending";
+}

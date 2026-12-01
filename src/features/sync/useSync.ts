@@ -23,6 +23,11 @@ const MAX_POLLS = 1200;
 /** Consecutive failed polls tolerated before tracking is abandoned. */
 const MAX_FAILED_POLLS = 3;
 
+export interface SyncOptions {
+  /** An automatic sync: a rate-limit refusal only starts the cooldown, silently. */
+  quiet?: boolean;
+}
+
 /** One run's polling; replaced or cleared to cancel it, even mid-request. */
 interface PollHandle {
   timer: ReturnType<typeof setTimeout> | null;
@@ -36,7 +41,10 @@ interface PollHandle {
 export function useSync() {
   const fetchAllData = useAppStore((s) => s.fetchAllData);
   const lastRefresh = useAppStore((s) => s.lastRefresh);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  // undefined until the backend has answered; null means it has never synced.
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null | undefined>(
+    undefined,
+  );
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [run, setRun] = useState<SyncRun | null>(null);
@@ -207,8 +215,9 @@ export function useSync() {
     scheduleNext();
   };
 
-  const sync = async () => {
+  const sync = async ({ quiet = false }: SyncOptions = {}) => {
     if (isCoolingDown) {
+      if (quiet) return;
       showFeedback(
         "info",
         `LL2 rate limit active. Try sync again in about ${formatWait(cooldownSeconds)}.`,
@@ -248,8 +257,9 @@ export function useSync() {
         const retrySeconds =
           toPositiveSeconds(payload.retry_after_seconds) ??
           parseRetrySecondsFromReason(String(payload.message || ""));
+        if (retrySeconds) startCooldown(retrySeconds);
+        if (quiet) return;
         if (retrySeconds) {
-          startCooldown(retrySeconds);
           showFeedback(
             "info",
             `LL2 rate limit active. Try sync again in about ${formatWait(retrySeconds)}.`,

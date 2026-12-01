@@ -1,6 +1,7 @@
 import type { EntityModule } from "../registry";
 import { LaunchDetailView } from "./LaunchDetailView";
 import { LaunchList } from "./LaunchList";
+import { launchSearchFields } from "./search";
 
 export const launchModule: EntityModule<"launch"> = {
   kind: "launch",
@@ -11,4 +12,5 @@ export const launchModule: EntityModule<"launch"> = {
   title: (launch) => launch.name,
   ListView: LaunchList,
   DetailView: LaunchDetailView,
+  search: { label: "Launch", document: launchSearchFields },
 };

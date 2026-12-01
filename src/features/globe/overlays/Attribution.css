@@ -1,0 +1,23 @@
+.globe-attribution {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 7px;
+  background: var(--color-bg);
+  border: 2px solid var(--color-neutral-800);
+  font-size: var(--type-micro);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: color var(--transition-fast);
+}
+
+.globe-attribution:hover {
+  color: var(--color-text-2);
+}
+
+.globe-attribution-logo {
+  width: 18px;
+  height: 18px;
+}

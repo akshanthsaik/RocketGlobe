@@ -19,6 +19,7 @@ from app.services.sync.runs import (
     RATE_LIMIT_SANITY_CEILING_SECONDS,
     create_sync_run,
     get_active_sync_run,
+    get_last_completed_sync_run,
     get_latest_sync_run,
     get_launch_rate_limit_cooldown_seconds,
     get_sync_run,
@@ -154,6 +155,8 @@ def get_sync_status(
             run = get_active_sync_run(db) or get_latest_sync_run(db)
 
         is_sync_running = bool(run and run.is_active and run.status in {"queued", "running"})
+        last_completed = get_last_completed_sync_run(db)
+        last_synced_at = normalize_utc(last_completed.finished_at).isoformat() if last_completed else None
 
         rate_limited_resources = {}
         retry_after_seconds = None
@@ -185,6 +188,7 @@ def get_sync_status(
             "last_updated": last_updated,
             "rate_limited_resources": rate_limited_resources,
             "retry_after_seconds": retry_after_seconds,
+            "last_synced_at": last_synced_at,
         }
     except Exception as e:
         logger.error("Failed to get sync status: %s", e)

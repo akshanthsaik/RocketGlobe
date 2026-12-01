@@ -35,6 +35,8 @@ interface PollHandle {
  */
 export function useSync() {
   const fetchAllData = useAppStore((s) => s.fetchAllData);
+  const lastRefresh = useAppStore((s) => s.lastRefresh);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [run, setRun] = useState<SyncRun | null>(null);
@@ -90,9 +92,28 @@ export function useSync() {
   const startCooldown = (seconds: number) =>
     setCooldownUntilMs(Date.now() + seconds * 1000);
 
+  // Read once data has loaded, when the backend is known to be up, and again
+  // after every reload, which is how a finished sync ends.
+  useEffect(() => {
+    if (!lastRefresh) return;
+    let cancelled = false;
+    getSyncStatus(null)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: SyncStatusResponse | null) => {
+        if (!cancelled && data && typeof data === "object") {
+          setLastSyncedAt(data.last_synced_at ?? null);
+        }
+      })
+      .catch((error) => console.error("Failed to read last sync time", error));
+    return () => {
+      cancelled = true;
+    };
+  }, [lastRefresh]);
+
   const finishRun = async (data: SyncStatusResponse) => {
     stopPolling();
     setIsSyncing(false);
+    if (data.last_synced_at) setLastSyncedAt(data.last_synced_at);
 
     const status = data?.run?.status as string | undefined;
     const retrySeconds =
@@ -257,7 +278,16 @@ export function useSync() {
     }
   };
 
-  return { sync, isSyncing, run, feedback, isCoolingDown, cooldownSeconds };
+  return {
+    sync,
+    isSyncing,
+    run,
+    feedback,
+    isCoolingDown,
+    cooldownSeconds,
+    lastSyncedAt,
+    nowMs,
+  };
 }
 
 function parseJsonObject(text: string): Record<string, unknown> {

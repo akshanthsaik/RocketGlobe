@@ -1,15 +1,8 @@
-/* Bottom-right of the globe pane. */
 .globe-overlays .pad-inset-view {
-  position: absolute;
-  right: var(--overlay-gutter);
-  bottom: var(--overlay-gutter);
-  left: auto;
-  top: auto;
   width: var(--inset-width);
   background: var(--color-bg);
   border: 2px solid var(--color-neutral-800);
   pointer-events: auto;
-  z-index: var(--z-dropdown);
 }
 
 .inset-header {
@@ -82,8 +75,6 @@
 
 @media (max-width: 767px) {
   .globe-overlays .pad-inset-view {
-    right: var(--space-3);
-    bottom: var(--space-3);
     width: 188px;
   }
 

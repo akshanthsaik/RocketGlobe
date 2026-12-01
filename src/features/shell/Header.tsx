@@ -1,9 +1,11 @@
 import { ENTITY_ORDER, moduleFor } from "../../entities/registry";
+import { formatDate, formatTimeAgo } from "../../domain/format";
 import { formatWait } from "../../domain/sync/retry";
 import { useAppStore } from "../../store";
 import { Icon } from "../../ui/Icon";
 import { SyncStrip } from "../sync/SyncStrip";
 import { useSync } from "../sync/useSync";
+import { BrandMark } from "./BrandMark";
 import "./Header.css";
 
 const MODES = ENTITY_ORDER.map((kind) => {
@@ -19,8 +21,16 @@ export function Header() {
   const fetchAllData = useAppStore((s) => s.fetchAllData);
   const isLoading = useAppStore((s) => s.isLoading);
 
-  const { sync, isSyncing, run, feedback, isCoolingDown, cooldownSeconds } =
-    useSync();
+  const {
+    sync,
+    isSyncing,
+    run,
+    feedback,
+    isCoolingDown,
+    cooldownSeconds,
+    lastSyncedAt,
+    nowMs,
+  } = useSync();
 
   return (
     <>
@@ -35,7 +45,7 @@ export function Header() {
             <Icon name={sidebarOpen ? "close" : "menu"} size={18} />
           </button>
 
-          <div className="brand-mark" aria-hidden="true" />
+          <BrandMark />
 
           <div className="brand-text">
             <h1 className="brand-name">ROCKETGLOBE</h1>
@@ -61,6 +71,20 @@ export function Header() {
         </nav>
 
         <div className="header-actions">
+          {!isSyncing && (
+            <span
+              className="sync-last"
+              title={
+                lastSyncedAt
+                  ? `Last synced ${formatDate(lastSyncedAt)}`
+                  : "Showing the snapshot bundled with the app"
+              }
+            >
+              {lastSyncedAt
+                ? `Synced ${formatTimeAgo(lastSyncedAt, nowMs)}`
+                : "Not synced yet"}
+            </span>
+          )}
           <button
             className={`sync-btn ${isSyncing ? "loading" : ""}`}
             type="button"

@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 
 from app.core.config import settings
-from app.models import Launch, Pad, SyncState
+from app.models import Launch, Pad, SyncRun, SyncState
 
 T0 = datetime(2025, 1, 1, tzinfo=timezone.utc)
 
@@ -46,6 +46,18 @@ def test_sync_is_accepted_then_conflicts_while_running(api):
 
     status = api.get(f"/admin/sync-status?lightweight=true&run_id={accepted.json()['run_id']}").json()
     assert status["is_sync_running"] is True and status["data_counts"] is None
+    assert status["last_synced_at"] is None
+
+
+@pytest.mark.parametrize("outcome, reported", [("success", True), ("partial", True), ("failed", False)])
+def test_last_synced_at_counts_only_runs_that_fetched_data(api, app_db, outcome, reported):
+    finished = datetime(2026, 11, 30, 9, 30, tzinfo=timezone.utc)
+    app_db.add(SyncRun(run_id="r", status=outcome, is_active=False, started_at=finished, finished_at=finished))
+    app_db.commit()
+
+    last = api.get("/admin/sync-status?lightweight=true").json()["last_synced_at"]
+
+    assert (datetime.fromisoformat(last) == finished) if reported else last is None
 
 
 def test_sync_conflicts_while_the_lock_is_held(api, app_db):

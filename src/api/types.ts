@@ -107,6 +107,8 @@ export interface SyncStatusResponse {
   run: SyncRun | null;
   rate_limited_resources?: Record<string, number>;
   retry_after_seconds?: number | null;
+  /** When the last run that fetched data finished; null before the first sync. */
+  last_synced_at?: string | null;
 }
 
 /** Launch columns that reference another entity. */

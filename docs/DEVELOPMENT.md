@@ -160,7 +160,7 @@ The UI loads every collection in pages and filters on the client, so the read AP
 **Admin** (loopback only; `X-Admin-Token` required when `ADMIN_TOKEN` is set)
 
 - `POST /admin/sync`: starts a sync in a subprocess. 202 with `run_id`; 409 with the active `run_id` if one is running; 429 with `retry_after_seconds` during a launches cooldown when static resources are fresh.
-- `GET /admin/sync-status`: run status and progress for `run_id` (else the active or latest run), lock state, and row counts unless `lightweight=true`.
+- `GET /admin/sync-status`: run status and progress for `run_id` (else the active or latest run), lock state, `last_synced_at` (when the last `success` or `partial` run finished; the header shows it next to Sync), and row counts unless `lightweight=true`.
 - `GET /admin/api-throttle`: LL2's `/api-throttle/` (free; does not use the quota).
 
 **Health**

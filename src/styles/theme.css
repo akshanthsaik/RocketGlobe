@@ -55,6 +55,8 @@
    the canvas reads as a well rather than another panel. */
   --color-bg: #201e1d;
   --color-bg-well: #14100f;
+  /* Centre of the space gradient behind the globe. */
+  --color-bg-well-glow: #312624;
   --color-surface: #2d2b2b;
   --color-surface-raised: #444141;
   /* Scrim behind the mobile sidebar drawer. */

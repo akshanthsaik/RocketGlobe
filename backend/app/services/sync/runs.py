@@ -105,6 +105,16 @@ def get_latest_sync_run(db: Session) -> Optional[SyncRun]:
     return db.query(SyncRun).order_by(SyncRun.started_at.desc()).first()
 
 
+def get_last_completed_sync_run(db: Session) -> Optional[SyncRun]:
+    """The newest run that fetched data. Failed and blocked runs fetched nothing."""
+    return (
+        db.query(SyncRun)
+        .filter(SyncRun.status.in_(("success", "partial")), SyncRun.finished_at.isnot(None))
+        .order_by(SyncRun.finished_at.desc())
+        .first()
+    )
+
+
 def get_active_sync_run(db: Session) -> Optional[SyncRun]:
     return (
         db.query(SyncRun)

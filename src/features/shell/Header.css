@@ -43,13 +43,28 @@
   color: var(--color-text);
 }
 
-/* The mark is the only shape in the system that is pure accent and nothing
-   else — it reads as the app's signature rather than as a control. */
+/* The app icon's rocket, drawn in the accent ramp. */
 .brand-mark {
-  width: 20px;
-  height: 20px;
+  height: 30px;
+  width: auto;
   flex: none;
-  background: var(--color-accent);
+}
+
+.brand-mark-body {
+  fill: var(--color-accent-600);
+}
+
+.brand-mark-flame {
+  fill: var(--color-accent-500);
+}
+
+.brand-mark-flame-core {
+  fill: var(--color-accent-300);
+}
+
+/* Cut out of the body in the header's own colour, as in the app icon. */
+.brand-mark-window {
+  fill: var(--color-bg);
 }
 
 .brand-text {
@@ -153,6 +168,13 @@
   gap: var(--space-2);
   padding: 0 var(--space-4);
   border-left: var(--rule-section);
+}
+
+.sync-last {
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text-muted);
 }
 
 .sync-btn,
@@ -296,7 +318,8 @@
     display: none;
   }
 
-  .action-label {
+  .action-label,
+  .sync-last {
     display: none;
   }
 

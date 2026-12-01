@@ -39,6 +39,8 @@ export function createViewer(container: HTMLElement): Cesium.Viewer {
     maximumRenderTimeChange: Infinity,
     scene3DOnly: true,
     showRenderLoopErrors: false,
+    // An alpha canvas lets the CSS gradient behind it show through as space.
+    contextOptions: { webgl: { alpha: true } },
   });
 
   // The Viewer's own click handlers call scene.pick unguarded and only serve
@@ -69,14 +71,26 @@ export function createViewer(container: HTMLElement): Cesium.Viewer {
   return viewer;
 }
 
+/**
+ * The limb glow: Cesium's sky atmosphere, desaturated to grey and dimmed so it
+ * reads as an edge rather than as sky. Without lighting it is lit evenly.
+ */
+const ATMOSPHERE_SATURATION_SHIFT = -1;
+const ATMOSPHERE_BRIGHTNESS_SHIFT = -0.55;
+
 function configureScene(scene: Cesium.Scene) {
   // The globe carries the water tone; land polygons are filled on top.
   scene.globe.baseColor = Cesium.Color.fromCssColorString(PALETTE.water);
-  scene.backgroundColor = Cesium.Color.fromCssColorString(PALETTE.space);
+  // Space is the container's CSS gradient (Globe.css), seen through the canvas.
+  scene.backgroundColor = Cesium.Color.TRANSPARENT;
 
   scene.globe.enableLighting = false;
   scene.globe.showGroundAtmosphere = false;
-  if (scene.skyAtmosphere) scene.skyAtmosphere.show = false;
+  if (scene.skyAtmosphere) {
+    scene.skyAtmosphere.show = true;
+    scene.skyAtmosphere.saturationShift = ATMOSPHERE_SATURATION_SHIFT;
+    scene.skyAtmosphere.brightnessShift = ATMOSPHERE_BRIGHTNESS_SHIFT;
+  }
   if (scene.skyBox) scene.skyBox.show = false;
   if (scene.sun) scene.sun.show = false;
   if (scene.moon) scene.moon.show = false;

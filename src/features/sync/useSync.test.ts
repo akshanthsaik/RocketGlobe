@@ -167,4 +167,32 @@ describe("useSync", () => {
       message: "Failed to start sync: Internal Server Error",
     });
   });
+
+  it("reads when data was last synced once data has loaded, and after a sync", async () => {
+    vi.mocked(getSyncStatus).mockResolvedValueOnce(
+      reply(
+        200,
+        makeSyncStatus({ last_synced_at: "2026-11-30T09:30:00+00:00" }),
+      ),
+    );
+    const { result } = renderHook(() => useSync());
+    expect(result.current.lastSyncedAt).toBeNull();
+
+    await act(async () => seedStore({ lastRefresh: new Date() }));
+    expect(result.current.lastSyncedAt).toBe("2026-11-30T09:30:00+00:00");
+
+    vi.mocked(startSync).mockResolvedValue(reply(202, { run_id: "run-8" }));
+    vi.mocked(getSyncStatus).mockResolvedValueOnce(
+      reply(
+        200,
+        makeSyncStatus({
+          run: makeSyncRun({ is_active: false, status: "success" }),
+          last_synced_at: "2026-12-01T08:00:00+00:00",
+        }),
+      ),
+    );
+    await act(() => result.current.sync());
+    await poll();
+    expect(result.current.lastSyncedAt).toBe("2026-12-01T08:00:00+00:00");
+  });
 });

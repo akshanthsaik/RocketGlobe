@@ -1,11 +1,16 @@
-/* A step darker than the chrome, so the canvas reads as a
-   well the app looks into rather than another panel. */
+/* A step darker than the chrome, so the canvas reads as a well the app looks
+   into. The canvas is transparent, so this gradient is the space behind the
+   globe: lighter at the centre, falling off towards the frame. */
 .globe-container {
   position: relative;
   width: 100%;
   height: 100%;
   z-index: var(--z-globe);
-  background: var(--color-bg-well);
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--color-bg-well-glow) 0%,
+    var(--color-bg-well) 80%
+  );
   overflow: hidden;
 }
 
@@ -56,6 +61,25 @@
   inset: 0;
   z-index: var(--z-legend);
   pointer-events: none;
+}
+
+/* The pad card or inset, when shown, stacked on the data credit. */
+.globe-corner-bottom-right {
+  position: absolute;
+  right: var(--overlay-gutter);
+  bottom: var(--overlay-gutter);
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+@media (max-width: 767px) {
+  .globe-corner-bottom-right {
+    right: var(--space-3);
+    bottom: var(--space-3);
+  }
 }
 
 /* Covers the pane only, not the app — the rest of the UI is

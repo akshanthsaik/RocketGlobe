@@ -16,6 +16,7 @@ import {
 } from "./layers/markers";
 import { updateOverlay } from "./layers/overlay";
 import { computeAgencyPositions, selectPadsForGlobe } from "./markerData";
+import { Attribution } from "./overlays/Attribution";
 import { GlobeControls } from "./overlays/GlobeControls";
 import { GlobeStats } from "./overlays/GlobeStats";
 import { Legend } from "./overlays/Legend";
@@ -215,20 +216,23 @@ export function Globe() {
         <GlobeControls onResetView={resetView} />
         <Legend mode={globeMode} />
 
-        {/* Shown during a flight, in the slot the inset takes on arrival. */}
-        {focusCard && (
-          <PadFocusCard
-            padName={focusCard.padName}
-            agencyName={focusCard.agencyName}
-          />
-        )}
-        {showInset && (
-          <PadInsetView
-            pad={insetPad}
-            launch={selectedLaunch}
-            history={insetHistory}
-          />
-        )}
+        <div className="globe-corner-bottom-right">
+          {/* Shown during a flight, in the slot the inset takes on arrival. */}
+          {focusCard && (
+            <PadFocusCard
+              padName={focusCard.padName}
+              agencyName={focusCard.agencyName}
+            />
+          )}
+          {showInset && (
+            <PadInsetView
+              pad={insetPad}
+              launch={selectedLaunch}
+              history={insetHistory}
+            />
+          )}
+          <Attribution />
+        </div>
       </div>
 
       {!layers && (

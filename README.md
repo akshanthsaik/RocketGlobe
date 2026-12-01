@@ -1,5 +1,7 @@
 # RocketGlobe
 
+[![Launch Library 2](https://img.shields.io/badge/Launch%20Library%202-1b97f3)](https://thespacedevs.com/llapi)
+
 A desktop app that shows global rocket launch activity on a globe: upcoming launches, launch pads, agencies, and rockets, plus a history player to scrub through decades of spaceflight. Data comes from a local copy of [Launch Library 2](https://ll.thespacedevs.com/), synced in the background. No account, no cloud service, nothing but a local file.
 
 ## Download
@@ -33,9 +35,13 @@ Agencies view: globe colored by launches per country, list sorted by launch coun
 
 See [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
-## Data source
+## Data
 
-Launch data comes from [The Space Devs' Launch Library 2 API](https://ll.thespacedevs.com/). RocketGlobe is not affiliated with The Space Devs.
+<a href="https://thespacedevs.com/llapi"><img src="public/ll2-logo.svg" alt="Launch Library 2" width="64" align="left"></a>
+
+Launch data comes from [Launch Library 2](https://thespacedevs.com/llapi) by [The Space Devs](https://thespacedevs.com/), free to use. If RocketGlobe is useful to you, consider [supporting them](https://thespacedevs.com/supportus). RocketGlobe is not affiliated with The Space Devs.
+
+<br clear="left">
 
 ## License
 

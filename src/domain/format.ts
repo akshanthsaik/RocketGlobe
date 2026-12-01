@@ -98,3 +98,19 @@ export function formatNumber(value: number): string {
 export function monogram(text: string): string {
   return text.slice(0, 2).toUpperCase();
 }
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago", then the date itself. */
+export function formatTimeAgo(iso: string, nowMs: number): string {
+  const elapsed = nowMs - new Date(iso).getTime();
+  if (Number.isNaN(elapsed)) return "Invalid Date";
+  if (elapsed < MINUTE_MS) return "just now";
+  if (elapsed < HOUR_MS) return `${Math.floor(elapsed / MINUTE_MS)} min ago`;
+  if (elapsed < DAY_MS) return `${Math.floor(elapsed / HOUR_MS)} h ago`;
+  const days = Math.floor(elapsed / DAY_MS);
+  if (days < 7) return days === 1 ? "1 day ago" : `${days} days ago`;
+  return formatDateShort(iso);
+}

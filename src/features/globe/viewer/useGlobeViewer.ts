@@ -7,6 +7,7 @@ import {
   type HoverController,
 } from "../interaction/picking";
 import { loadCountryLayer, type CountryLayer } from "../layers/countries";
+import { addGraticule } from "../layers/graticule";
 import { updateMarkerVisibility } from "../layers/markers";
 import { createViewer } from "./createViewer";
 
@@ -48,6 +49,24 @@ function useHasSize(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 
   return [hasSize, setHasSize] as const;
+}
+
+/**
+ * Resolves once every data source has built its geometry. Polled per frame
+ * rather than on the clock tick, which stops for good once the viewer is
+ * destroyed and would leave this pending.
+ */
+function whenDataSourcesDrawn(
+  viewer: Cesium.Viewer,
+  isCancelled: () => boolean,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (isCancelled() || viewer.dataSourceDisplay.ready) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
 }
 
 /**
@@ -110,6 +129,18 @@ export function useGlobeViewer(
         );
 
         setLayers({ viewer: built, pads, agencies, overlay, countries, hover });
+
+        // The land fill is what hides the grid on land. Geometry builds in the
+        // background, so a grid added earlier draws over the continents until
+        // the fill catches up.
+        await whenDataSourcesDrawn(built, isCancelled);
+        if (cancelled) return;
+        const disposeGraticule = await addGraticule(built);
+        if (cancelled) {
+          disposeGraticule();
+          return;
+        }
+        disposers.push(disposeGraticule);
       } catch (error) {
         if (!cancelled) {
           console.error("Failed to initialize Cesium viewer", error);

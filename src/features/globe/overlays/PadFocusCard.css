@@ -1,15 +1,11 @@
 /* Same bottom-right slot PadInsetView takes over once the
    flight lands — see the note in PadFocusCard.tsx. */
 .pad-focus-card {
-  position: absolute;
-  right: var(--overlay-gutter);
-  bottom: var(--overlay-gutter);
   width: var(--inset-width);
   padding: 10px 12px;
   background: var(--color-bg);
   border: 2px solid var(--color-neutral-800);
   pointer-events: none;
-  z-index: var(--z-dropdown);
   animation: fade-in var(--transition-fast);
 }
 
@@ -43,8 +39,6 @@
 
 @media (max-width: 767px) {
   .pad-focus-card {
-    right: var(--space-3);
-    bottom: var(--space-3);
     width: 188px;
   }
 }

@@ -5,6 +5,7 @@ import {
   padMarkerStyle,
 } from "./markerStyle";
 import { PAD_TIERS } from "./padTiers";
+import { PALETTE } from "./palette";
 
 describe("padMarkerStyle", () => {
   it("takes its size and fill straight from the pad tier", () => {
@@ -22,7 +23,7 @@ describe("padMarkerStyle", () => {
   });
 
   it("outlines filled tiers against the water tone", () => {
-    expect(padMarkerStyle(500).outline).toBe("#201e1d");
+    expect(padMarkerStyle(500).outline).toBe(PALETTE.water);
   });
 });
 

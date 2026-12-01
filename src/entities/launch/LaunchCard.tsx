@@ -1,5 +1,7 @@
 import type { Agency, Launch, Pad, Rocket } from "../../api/types";
 import { formatDateParts } from "../../domain/format";
+import { getLaunchChip } from "../../domain/launches/chip";
+import { splitLaunchName } from "../../domain/launches/name";
 import { Pressable } from "../../ui/Pressable";
 import { StatusChip } from "./StatusChip";
 import "./LaunchCard.css";
@@ -14,6 +16,7 @@ interface LaunchCardProps {
   selected?: boolean;
 }
 
+/** One manifest row: the date column, then mission, meta line and status. */
 export function LaunchCard({
   launch,
   onClick,
@@ -22,49 +25,41 @@ export function LaunchCard({
   pad,
   selected = false,
 }: LaunchCardProps) {
-  const dateParts = formatDateParts(launch.net);
+  const { vehicle, mission } = splitLaunchName(launch.name);
+  const date = formatDateParts(launch.net);
+  // A pending status (TBD/TBC) means the feed has only fixed the month.
+  const dateFixed = getLaunchChip(launch).variant !== "pending";
 
-  // An empty meta line collapses rather than leaving a blank band.
   const meta = [
-    rocket ? { key: "rocket", value: rocket.full_name || rocket.name } : null,
-    agency ? { key: "agency", value: agency.abbrev || agency.name } : null,
-    pad ? { key: "pad", value: pad.name } : null,
-  ].filter((entry): entry is { key: string; value: string } => entry !== null);
+    vehicle ?? (rocket ? rocket.full_name || rocket.name : null),
+    agency ? agency.abbrev || agency.name : null,
+    pad?.name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Pressable
-      className={`launch-card ${selected ? "selected" : ""}`}
+      className={`launch-row${selected ? " selected" : ""}`}
       onPress={onClick}
       label={`Open launch ${launch.name}`}
     >
-      <div className="launch-card-header">
-        <div className="launch-card-heading">
-          <h4 className="launch-card-title">{launch.name}</h4>
-          {launch.mission_name && launch.mission_name !== launch.name && (
-            <div className="launch-card-mission">{launch.mission_name}</div>
-          )}
+      {date ? (
+        <div className="launch-row-date">
+          <span className="launch-row-day">
+            {dateFixed ? `${date.day} ${date.month}` : `NET ${date.month}`}
+          </span>
+          <span className="launch-row-sub">{date.year}</span>
+          {dateFixed && <span className="launch-row-sub">{date.time}</span>}
         </div>
-        <StatusChip launch={launch} />
-      </div>
-
-      {meta.length > 0 && (
-        <div className="launch-card-meta">
-          {meta.map((entry) => (
-            <span
-              key={entry.key}
-              className={`launch-card-meta-item meta-${entry.key}`}
-            >
-              {entry.value}
-            </span>
-          ))}
-        </div>
+      ) : (
+        <div className="launch-row-date undated">No date</div>
       )}
 
-      <div className="launch-card-date">
-        <span className="launch-card-date-main">{dateParts.date}</span>
-        {dateParts.time && (
-          <span className="launch-card-date-sub">{dateParts.time}</span>
-        )}
+      <div className="launch-row-body">
+        <h4 className="launch-row-title">{mission}</h4>
+        {meta && <div className="launch-row-meta">{meta}</div>}
+        <StatusChip launch={launch} />
       </div>
     </Pressable>
   );

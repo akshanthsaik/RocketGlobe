@@ -10,18 +10,15 @@
 }
 
 .pad-focus-kicker {
-  font-size: var(--type-kicker);
-  letter-spacing: var(--kicker-tracking);
-  text-transform: uppercase;
+  font: var(--font-label);
   color: var(--color-text-muted);
 }
 
 .pad-focus-name {
   margin-top: 1px;
   font-family: var(--font-heading);
-  font-weight: var(--weight-extrabold);
-  font-size: var(--type-meta);
-  letter-spacing: -0.01em;
+  font-weight: var(--weight-semibold);
+  font-size: var(--type-body);
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -30,7 +27,7 @@
 
 .pad-focus-agency {
   margin-top: 2px;
-  font-size: var(--type-micro);
+  font-size: var(--type-label);
   color: var(--color-text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -39,6 +36,6 @@
 
 @media (max-width: 767px) {
   .pad-focus-card {
-    width: 188px;
+    width: var(--inset-width-mobile);
   }
 }

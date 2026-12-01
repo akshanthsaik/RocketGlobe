@@ -7,7 +7,6 @@
 }
 
 html {
-  font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -25,9 +24,8 @@ body {
   min-height: 100vh;
 }
 
-/* One family throughout; weight and letterspacing carry the
-   hierarchy, so headings differ from body text by weight
-   rather than by typeface. */
+/* One family throughout, so headings differ from body text by
+   weight rather than by typeface. */
 h1,
 h2,
 h3,
@@ -35,7 +33,7 @@ h4,
 h5,
 h6 {
   font-family: var(--font-heading);
-  font-weight: var(--font-heading-weight);
+  font-weight: var(--weight-extrabold);
   line-height: 1.12;
   letter-spacing: var(--tracking-title);
 }
@@ -44,14 +42,16 @@ p {
   line-height: 1.6;
 }
 
+/* Links are underlined neutrals: the accent is reserved for selection. */
 a {
-  color: var(--color-accent-400);
-  text-decoration: none;
+  color: var(--color-text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   transition: color var(--transition-fast);
 }
 
 a:hover {
-  color: var(--color-accent-300);
+  color: var(--color-text);
 }
 
 /* Controls do not inherit font by default, and the system has
@@ -68,6 +68,21 @@ button {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/* A button that reads as a link: "Clear filters", "Clear search". */
+.text-action {
+  padding: 0;
+  color: var(--color-text-2);
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--transition-fast);
+}
+
+.text-action:hover {
+  color: var(--color-text);
 }
 
 input,

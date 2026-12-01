@@ -1,4 +1,4 @@
-import "./StatusBadge.css";
+import { StatusMark } from "./StatusMark";
 
 export function StatusBadge({
   active,
@@ -7,9 +7,5 @@ export function StatusBadge({
   active: boolean;
   label: string;
 }) {
-  return (
-    <span className={`status-badge ${active ? "active" : "retired"}`}>
-      {label}
-    </span>
-  );
+  return <StatusMark tone={active ? "solid" : "outline"} label={label} />;
 }

@@ -1,12 +1,5 @@
 /* Shared animations only. Anything used by exactly one component lives in
-   that component's stylesheet (see `sync-pulse` in Header.css). */
-
-/* Loading spinners — Globe viewer boot, header Refresh. */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+   that component's stylesheet. */
 
 /* Mobile sidebar backdrop. */
 @keyframes fade-in {

@@ -1,23 +1,27 @@
-/* Left-aligned under a short accent rule. The copy should say an empty list
-   is a filter result, never a loading state. */
+/* Left-aligned under a short rule: what happened, then the way out. */
 .empty-state {
-  padding: 48px 24px;
-  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--gutter);
 }
 
-.empty-state-rule {
-  width: 28px;
+.empty-state::before {
+  content: "";
+  width: var(--space-6);
   height: 2px;
-  margin-bottom: 16px;
-  background: var(--color-accent);
+  margin-bottom: var(--space-2);
+  background: var(--color-neutral-700);
 }
 
 .empty-state-title {
-  margin-bottom: 6px;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-extrabold);
-  font-size: var(--type-stat);
+  max-width: 34ch;
+  font-weight: var(--weight-semibold);
+  font-size: var(--type-row);
+  line-height: 1.4;
   color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
 .empty-state-text {
@@ -27,12 +31,9 @@
   color: var(--color-text-3);
 }
 
+/* Inside a detail view the body already supplies the side gutter. */
 .empty-state.in-section {
-  margin-top: 22px;
-  padding: 18px 0 0;
+  margin-top: var(--space-5);
+  padding: var(--space-4) 0 0;
   border-top: var(--rule-section);
-}
-
-.empty-state.in-section .empty-state-rule {
-  margin-bottom: 14px;
 }

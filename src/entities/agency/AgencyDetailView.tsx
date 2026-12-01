@@ -3,7 +3,7 @@ import { monogram } from "../../domain/format";
 import { getCountryLabel } from "../../domain/geo/countries";
 import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { EntityLaunches } from "../../features/sidebar/detail/EntityLaunches";
-import { FactGrid } from "../../features/sidebar/detail/FactGrid";
+import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
 import { StatRow } from "../../features/sidebar/detail/StatRow";
 import { useEntityLaunches } from "../../hooks/useEntityLaunches";
@@ -61,7 +61,7 @@ export function AgencyDetailView({ item: agency }: { item: Agency }) {
 
       <section className="view-block">
         <div className="view-kicker">Record</div>
-        <FactGrid facts={facts} />
+        <FactList facts={facts} />
       </section>
 
       {agency.description && (
@@ -83,7 +83,7 @@ export function AgencyDetailView({ item: agency }: { item: Agency }) {
         upcoming={upcomingLaunches}
         past={pastLaunches}
         total={launches.length}
-        emptyText="This agency is in the database but no launch in the local copy is credited to it."
+        empty="No launches credited to this agency on record."
       />
     </DetailLayout>
   );

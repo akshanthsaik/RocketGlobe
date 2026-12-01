@@ -30,10 +30,7 @@ export function StartupNotice({ error, onRetry }: StartupNoticeProps) {
         <div className="startup-rule" />
         <div className="startup-kicker">Could not load</div>
         <h2 className="startup-title">The local database did not answer</h2>
-        <p className="startup-text">
-          The app reads its data from a file on this machine, so this is usually
-          the bundled backend failing to start rather than a network problem.
-        </p>
+        <p className="startup-text">The bundled backend did not start.</p>
         <p className="startup-detail">{error}</p>
         <button type="button" className="startup-retry" onClick={onRetry}>
           Try again
@@ -47,11 +44,7 @@ export function StartupNotice({ error, onRetry }: StartupNoticeProps) {
       <div className="startup-rule" />
       <div className="startup-kicker">Starting</div>
       <h2 className="startup-title">Reading launch data</h2>
-      {isSlow && (
-        <p className="startup-text">
-          Taking longer than usual, waiting for the backend to come up.
-        </p>
-      )}
+      {isSlow && <p className="startup-text">Still waiting for the backend.</p>}
     </div>
   );
 }

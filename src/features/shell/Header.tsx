@@ -5,7 +5,6 @@ import { useAppStore } from "../../store";
 import { Icon } from "../../ui/Icon";
 import { SyncStrip } from "../sync/SyncStrip";
 import { useSync } from "../sync/useSync";
-import { BrandMark } from "./BrandMark";
 import "./Header.css";
 
 const MODES = ENTITY_ORDER.map((kind) => {
@@ -18,8 +17,6 @@ export function Header() {
   const setGlobeMode = useAppStore((s) => s.setGlobeMode);
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
-  const fetchAllData = useAppStore((s) => s.fetchAllData);
-  const isLoading = useAppStore((s) => s.isLoading);
 
   const {
     sync,
@@ -31,6 +28,14 @@ export function Header() {
     lastSyncedAt,
     nowMs,
   } = useSync();
+
+  const syncStatus = isSyncing
+    ? "Syncing"
+    : isCoolingDown
+      ? `Wait ${formatWait(cooldownSeconds)}`
+      : lastSyncedAt
+        ? `Synced ${formatTimeAgo(lastSyncedAt, nowMs)}`
+        : "Not synced yet";
 
   return (
     <>
@@ -45,16 +50,12 @@ export function Header() {
             <Icon name={sidebarOpen ? "close" : "menu"} size={18} />
           </button>
 
-          <BrandMark />
-
-          <div className="brand-text">
-            <h1 className="brand-name">ROCKETGLOBE</h1>
-            <span className="brand-tagline">Launch tracker</span>
-          </div>
+          <img className="brand-mark" src="/brand-mark.svg" alt="" />
+          <h1 className="brand-name">ROCKETGLOBE</h1>
         </div>
 
         <nav className="header-nav" aria-label="View mode">
-          {MODES.map(({ mode, label }, index) => (
+          {MODES.map(({ mode, label }) => (
             <button
               key={mode}
               className={`nav-btn ${globeMode === mode ? "active" : ""}`}
@@ -62,59 +63,32 @@ export function Header() {
               onClick={() => setGlobeMode(mode)}
               aria-pressed={globeMode === mode}
             >
-              <span className="nav-btn-index">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="nav-btn-label">{label}</span>
+              {label}
             </button>
           ))}
         </nav>
 
         <div className="header-actions">
-          {!isSyncing && (
-            <span
-              className="sync-last"
-              title={
-                lastSyncedAt
-                  ? `Last synced ${formatDate(lastSyncedAt)}`
-                  : "Showing the snapshot bundled with the app"
-              }
-            >
-              {lastSyncedAt
-                ? `Synced ${formatTimeAgo(lastSyncedAt, nowMs)}`
-                : "Not synced yet"}
-            </span>
-          )}
           <button
-            className={`sync-btn ${isSyncing ? "loading" : ""}`}
+            className="sync-btn"
             type="button"
             onClick={sync}
             disabled={isSyncing || isCoolingDown}
             title="Fetch new data from Launch Library 2. Runs in the background and can take several minutes."
           >
-            <span className="sync-btn-dot" aria-hidden="true" />
-            <span className="action-label">
-              {isSyncing
-                ? "Syncing"
-                : isCoolingDown
-                  ? `Wait ${formatWait(cooldownSeconds)}`
-                  : "Sync"}
+            <span className="sync-btn-text">
+              <span className="sync-btn-label">Sync</span>
+              <span
+                className="sync-btn-status"
+                title={
+                  lastSyncedAt
+                    ? `Last synced ${formatDate(lastSyncedAt)}`
+                    : "Showing the snapshot bundled with the app"
+                }
+              >
+                {syncStatus}
+              </span>
             </span>
-          </button>
-
-          <button
-            className={`refresh-btn ${isLoading ? "loading" : ""}`}
-            type="button"
-            onClick={() => fetchAllData()}
-            disabled={isLoading}
-            title="Re-read the local database"
-          >
-            <Icon
-              name="refresh"
-              size={14}
-              className={`action-icon ${isLoading ? "spinning" : ""}`}
-            />
-            <span className="action-label">Refresh</span>
           </button>
         </div>
       </header>

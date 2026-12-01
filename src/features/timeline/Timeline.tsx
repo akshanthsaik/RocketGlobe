@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { formatDateShort } from "../../domain/format";
+import { formatDateParts } from "../../domain/format";
 import {
   getLaunchYearHistogram,
   getTimelineLaunches,
@@ -143,6 +143,10 @@ export function Timeline() {
   const [startDate, endDate] = timelineRange;
   const progress = getProgress();
   const currentYear = timelineDate?.getFullYear() ?? startDate.getFullYear();
+  // The year is the display numeral, so the position line drops it.
+  const scrubDate = timelineDate
+    ? formatDateParts(timelineDate.toISOString())
+    : null;
 
   return (
     <motion.div
@@ -154,11 +158,12 @@ export function Timeline() {
     >
       <div className="timeline-readout">
         <div className="timeline-era">{eraFor(currentYear)}</div>
+        <div className="timeline-year">{currentYear}</div>
         <div className="timeline-launch">
           {launchInfo ? launchInfo.launch.name : "No launch yet"}
         </div>
         <div className="timeline-position">
-          {timelineDate && formatDateShort(timelineDate.toISOString())}
+          {scrubDate && `${scrubDate.day} ${scrubDate.month}`}
           {launchInfo && (
             <>
               {" · "}
@@ -171,13 +176,13 @@ export function Timeline() {
 
       <div className="timeline-track-group">
         {/* The scrubber doubles as a chart of launches per year; years
-            already passed take the accent, matching the fill. */}
+            already passed step up a shade, like the fill below them. */}
         <YearHistogram
           className="timeline-histogram"
           buckets={histogram}
           fillFor={(bucket) =>
             bucket.year <= currentYear
-              ? "var(--color-accent-700)"
+              ? "var(--color-neutral-600)"
               : "var(--color-neutral-800)"
           }
         />
@@ -209,9 +214,7 @@ export function Timeline() {
 
         <div className="timeline-axis">
           <span>{startDate.getFullYear()}</span>
-          <span className="timeline-axis-peak">
-            peak {peakYear.toLocaleString()} in a year
-          </span>
+          <span>Peak {peakYear.toLocaleString()} in a year</span>
           <span>{endDate.getFullYear()}</span>
         </div>
       </div>

@@ -1,7 +1,44 @@
+.filter-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0;
+  color: var(--color-text-2);
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--transition-fast);
+}
+
+.filter-toggle:hover {
+  color: var(--color-text);
+}
+
+.filter-toggle-caret {
+  color: var(--color-text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.filter-toggle[aria-expanded="true"] .filter-toggle-caret {
+  transform: rotate(90deg);
+}
+
 .filter-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.filter-grid[hidden] {
+  display: none;
 }
 
 /* An odd-numbered last field would otherwise sit alone in a half-width cell
@@ -14,5 +51,11 @@
 @media (max-width: 640px) {
   .filter-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-toggle-caret {
+    transition: none;
   }
 }

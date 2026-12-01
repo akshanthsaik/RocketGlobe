@@ -1,11 +1,18 @@
 import type { Launch } from "../../api/types";
-import { formatCoordinates, formatDate, monogram } from "../../domain/format";
+import {
+  formatCoordinates,
+  formatDate,
+  formatDateParts,
+} from "../../domain/format";
 import { getCountryLabel } from "../../domain/geo/countries";
+import { getLaunchChip } from "../../domain/launches/chip";
+import { splitLaunchName } from "../../domain/launches/name";
 import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
-import { FactGrid } from "../../features/sidebar/detail/FactGrid";
+import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
+import { ViewSection } from "../../features/sidebar/detail/ViewSection";
 import { useAppStore } from "../../store";
-import { ThreadLink } from "../../ui/ThreadLink";
+import { RelatedLink } from "../../ui/RelatedLink";
 import "./LaunchDetail.css";
 import { StatusChip } from "./StatusChip";
 
@@ -29,10 +36,17 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
     launch.rocket_id != null ? rocketById.get(launch.rocket_id) : undefined;
   const agency =
     launch.agency_id != null ? agencyById.get(launch.agency_id) : undefined;
+
+  const { vehicle, mission } = splitLaunchName(launch.name);
+  const date = formatDateParts(launch.net);
+  // A pending status (TBD/TBC) means the feed has only fixed the month.
+  const dateFixed = getLaunchChip(launch).variant !== "pending";
   const windowNote = describeWindow(launch);
 
   const missionFacts = presentFacts([
-    launch.mission_name ? { k: "Mission", v: launch.mission_name } : null,
+    launch.mission_name && launch.mission_name !== mission
+      ? { k: "Mission", v: launch.mission_name }
+      : null,
     launch.mission_type ? { k: "Type", v: launch.mission_type } : null,
     launch.orbit ? { k: "Orbit", v: launch.orbit } : null,
     launch.webcast_live != null
@@ -49,68 +63,39 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
       )}
 
       <div className="view-lede">
-        <h3 className="view-name">{launch.name}</h3>
+        <h3 className="view-name">{mission}</h3>
         <StatusChip launch={launch} large />
       </div>
+      {/* Related names the rocket when its record is on hand. */}
+      {vehicle && !rocket && <p className="view-sub">{vehicle}</p>}
 
       {/* "NET" is the feed's jargon, so the label spells it out. */}
-      <div className="net-block">
-        <div className="net-kicker">Scheduled: no earlier than</div>
-        <div className="net-stamp">{formatDate(launch.net)}</div>
+      <div className="view-block">
+        {date ? (
+          <>
+            <div className="view-kicker">No earlier than</div>
+            <div className="net-stamp">
+              {dateFixed
+                ? `${date.day} ${date.month} ${date.year}`
+                : `${date.month} ${date.year}`}
+            </div>
+            {dateFixed && (
+              <div className="net-note">{date.time} local time</div>
+            )}
+          </>
+        ) : (
+          <div className="net-stamp">No date</div>
+        )}
         {windowNote && <div className="net-note">{windowNote}</div>}
       </div>
 
       {missionFacts.length > 0 && (
         <section className="view-block">
           <div className="view-kicker">Mission</div>
-          <FactGrid facts={missionFacts} />
+          <FactList facts={missionFacts} />
           {launch.mission_description && (
             <p className="view-prose">{launch.mission_description}</p>
           )}
-        </section>
-      )}
-
-      {(rocket || agency || pad) && (
-        <section className="view-block">
-          <div className="view-kicker">Follow the thread</div>
-          <div className="thread-list">
-            {rocket && (
-              <ThreadLink
-                mono={monogram(rocket.name || "RK")}
-                kind="Rocket"
-                title={rocket.full_name || rocket.name}
-                meta={[rocket.family, rocket.variant]
-                  .filter(Boolean)
-                  .join(" · ")}
-                onClick={() => navigateTo("rocket", rocket.id)}
-              />
-            )}
-            {agency && (
-              <ThreadLink
-                mono={monogram(agency.abbrev || agency.name)}
-                kind="Agency"
-                title={agency.name}
-                meta={[
-                  agency.country_code
-                    ? getCountryLabel(agency.country_code)
-                    : null,
-                  agency.type,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                onClick={() => navigateTo("agency", agency.id)}
-              />
-            )}
-            {pad && (
-              <ThreadLink
-                mono="PD"
-                kind="Launch pad"
-                title={pad.name}
-                meta={formatCoordinates(pad.latitude, pad.longitude)}
-                onClick={() => navigateTo("pad", pad.id)}
-              />
-            )}
-          </div>
         </section>
       )}
 
@@ -123,6 +108,42 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
         >
           Open the webcast
         </a>
+      )}
+
+      {(rocket || agency || pad) && (
+        <ViewSection title="Related">
+          {rocket && (
+            <RelatedLink
+              kind="Rocket"
+              title={rocket.full_name || rocket.name}
+              meta={[rocket.family, rocket.variant].filter(Boolean).join(" · ")}
+              onClick={() => navigateTo("rocket", rocket.id)}
+            />
+          )}
+          {agency && (
+            <RelatedLink
+              kind="Agency"
+              title={agency.name}
+              meta={[
+                agency.country_code
+                  ? getCountryLabel(agency.country_code)
+                  : null,
+                agency.type,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              onClick={() => navigateTo("agency", agency.id)}
+            />
+          )}
+          {pad && (
+            <RelatedLink
+              kind="Launch pad"
+              title={pad.name}
+              meta={formatCoordinates(pad.latitude, pad.longitude)}
+              onClick={() => navigateTo("pad", pad.id)}
+            />
+          )}
+        </ViewSection>
       )}
     </DetailLayout>
   );

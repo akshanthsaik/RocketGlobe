@@ -54,7 +54,7 @@
   overflow-y: auto;
   background: var(--color-surface);
   border-left: var(--edge-width) solid var(--color-neutral-800);
-  font-size: var(--type-meta);
+  font-size: var(--type-body);
   line-height: 1.5;
   color: var(--color-text-2);
   white-space: pre-wrap;
@@ -105,7 +105,7 @@
 
 .update-progress-label {
   margin: var(--space-2) 0 0;
-  font-size: var(--type-meta);
+  font-size: var(--type-body);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -123,7 +123,7 @@
   border-radius: 0;
   color: var(--color-text-2);
   font-family: var(--font-heading);
-  font-size: var(--type-meta);
+  font-size: var(--type-body);
   font-weight: var(--weight-semibold);
   cursor: pointer;
   transition:

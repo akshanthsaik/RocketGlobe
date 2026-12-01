@@ -72,10 +72,14 @@ export function createViewer(container: HTMLElement): Cesium.Viewer {
 }
 
 /**
- * The limb glow: Cesium's sky atmosphere, desaturated to grey and dimmed so it
- * reads as an edge rather than as sky. Without lighting it is lit evenly.
+ * The limb glow: Cesium's sky atmosphere, turned from its default blue to the
+ * warm orange of the space gradient behind it, mostly desaturated and dimmed so it
+ * reads as an edge rather than as sky. Without lighting it is lit evenly. The
+ * hue shift is a fraction of a full turn: Cesium's blue (~210°) round to orange
+ * (~20°).
  */
-const ATMOSPHERE_SATURATION_SHIFT = -1;
+const ATMOSPHERE_HUE_SHIFT = 0.47;
+const ATMOSPHERE_SATURATION_SHIFT = -0.6;
 const ATMOSPHERE_BRIGHTNESS_SHIFT = -0.55;
 
 function configureScene(scene: Cesium.Scene) {
@@ -88,6 +92,7 @@ function configureScene(scene: Cesium.Scene) {
   scene.globe.showGroundAtmosphere = false;
   if (scene.skyAtmosphere) {
     scene.skyAtmosphere.show = true;
+    scene.skyAtmosphere.hueShift = ATMOSPHERE_HUE_SHIFT;
     scene.skyAtmosphere.saturationShift = ATMOSPHERE_SATURATION_SHIFT;
     scene.skyAtmosphere.brightnessShift = ATMOSPHERE_BRIGHTNESS_SHIFT;
   }

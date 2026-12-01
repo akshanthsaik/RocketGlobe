@@ -44,10 +44,7 @@ export function EntityRow({
         )}
         {sub && <div className="entity-row-sub">{sub}</div>}
       </div>
-      <div className="entity-row-stats">
-        <div className="entity-row-count">{launchCount}</div>
-        <div className="entity-row-count-label">launches</div>
-      </div>
+      <div className="entity-row-count">{launchCount.toLocaleString()}</div>
     </Pressable>
   );
 }

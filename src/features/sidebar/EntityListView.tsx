@@ -9,7 +9,6 @@ import { ChipGroup, type Choice } from "../../ui/ChipGroup";
 import { EmptyState } from "../../ui/EmptyState";
 import { LoadMoreButton } from "../../ui/LoadMoreButton";
 import { SearchField } from "../../ui/SearchField";
-import { SortButtons } from "../../ui/SortButtons";
 import "./ListView.css";
 
 const PAGE_SIZE = 150;
@@ -26,7 +25,7 @@ export interface EntityListConfig<T extends { id: number; name: string }> {
   kind: IndexedKind;
   select: (state: AppState) => T[];
   countKey: LaunchForeignKey;
-  /** Plural noun for the "12 of 40 pads" line. */
+  /** Plural noun for the "12 of 40 pads" line and the empty state. */
   noun: string;
   placeholder: string;
   searchText: (item: T) => (string | null | undefined)[];
@@ -37,7 +36,6 @@ export interface EntityListConfig<T extends { id: number; name: string }> {
   };
   sortChoices: readonly Choice<SortKey>[];
   renderRow: (row: Counted<T>, open: () => void) => ReactNode;
-  empty: { title: string; text: string };
 }
 
 export function EntityListView<T extends { id: number; name: string }>({
@@ -83,6 +81,18 @@ export function EntityListView<T extends { id: number; name: string }>({
   const { visibleItems, visibleCount, canLoadMore, loadMore, onScroll } =
     usePaginatedList(rows, PAGE_SIZE);
 
+  // "retired rockets" under a narrowing chip; the first chip matches everything.
+  const chipChoice = config.chips?.choices.find((c) => c.value === chip);
+  const chipNoun =
+    chipChoice && chipChoice !== config.chips?.choices[0]
+      ? `${chipChoice.label.toLowerCase()} ${config.noun}`
+      : config.noun;
+
+  const clearSearch = () => {
+    search.reset();
+    setEntitySearch(config.kind, "");
+  };
+
   return (
     <div className="list-view">
       <div className="list-view-header">
@@ -96,27 +106,41 @@ export function EntityListView<T extends { id: number; name: string }>({
             choices={config.chips.choices}
             value={chip}
             onChange={setChip}
+            label={`Show ${config.noun}`}
+            fill
           />
         )}
-        <SortButtons
-          choices={config.sortChoices}
-          value={sortBy}
-          onChange={setSortBy}
-        />
+        <div className="result-count">
+          {Math.min(visibleCount, rows.length)} of {rows.length} {config.noun}
+        </div>
       </div>
 
       <div className="list-view-scroll" onScroll={onScroll}>
-        <div className="list-count">
-          {Math.min(visibleCount, rows.length)} of {rows.length} {config.noun}
-        </div>
+        {rows.length > 0 && (
+          <div className="list-colhead">
+            <ChipGroup
+              choices={config.sortChoices}
+              value={sortBy}
+              onChange={setSortBy}
+              label="Sort order"
+            />
+            <span className="list-colhead-label">Launches</span>
+          </div>
+        )}
         {visibleItems.map((row) => (
           <Fragment key={row.item.id}>
             {config.renderRow(row, () => navigateTo(config.kind, row.item.id))}
           </Fragment>
         ))}
-        {rows.length === 0 && (
-          <EmptyState title={config.empty.title} text={config.empty.text} />
-        )}
+        {rows.length === 0 &&
+          (committedQuery ? (
+            <EmptyState
+              title={`No ${config.noun} match “${committedQuery}”.`}
+              action={{ label: "Clear search", onClick: clearSearch }}
+            />
+          ) : (
+            <EmptyState title={`No ${chipNoun} in the local copy.`} />
+          ))}
         {canLoadMore && <LoadMoreButton onClick={loadMore} />}
       </div>
     </div>

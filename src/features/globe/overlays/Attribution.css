@@ -1,11 +1,10 @@
+/* Plain muted text beside the logo: a credit, not a control. */
 .globe-attribution {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 10px 5px 7px;
-  background: var(--color-bg);
-  border: 2px solid var(--color-neutral-800);
-  font-size: var(--type-micro);
+  gap: var(--space-2);
+  font-size: var(--type-label);
+  line-height: 1.4;
   color: var(--color-text-muted);
   white-space: nowrap;
   text-decoration: none;

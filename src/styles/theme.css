@@ -1,10 +1,10 @@
 /* "Modernist" system: warm near-black ground, a single hot vermilion accent,
    Archivo throughout, zero corner radius, 2px rules as the structural device.
-   
+
    This file is the only place a raw colour, size or duration is written.
    Components reference tokens exclusively, so retuning the system happens
    here rather than across forty stylesheets.
-   
+
    The palette is committed to a single dark theme. That is a decision, not
    an omission: the app is a globe rendered on a dark canvas, and a light
    ground would leave the pad markers with nothing to sit against. Every
@@ -56,7 +56,10 @@
   --color-bg: #201e1d;
   --color-bg-well: #14100f;
   /* Centre of the space gradient behind the globe. */
-  --color-bg-well-glow: #312624;
+  --color-bg-well-glow: #4a2e24;
+  /* Fine white noise at about 3% opacity, tiled. An inline SVG, so it needs no
+     file or network and passes the release CSP's img-src data:. */
+  --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --color-surface: #2d2b2b;
   --color-surface-raised: #444141;
   /* Scrim behind the mobile sidebar drawer. */
@@ -74,7 +77,8 @@
   --color-neutral-800: #444141;
   --color-neutral-900: #2d2b2b;
 
-  /* Carries selection, primary actions, and the pad-activity heat ramp. */
+  /* Means one thing: selected, go, or now (the timeline playhead). Activity
+   and data are drawn in neutrals, so a selection always stands out. */
   --color-accent: #ec3013;
   --color-accent-100: #fff2ef;
   --color-accent-200: #ffe0d9;
@@ -97,54 +101,36 @@
   --rule-shell: 2px solid var(--color-neutral-700);
   --rule-section: 2px solid var(--color-neutral-800);
   --rule-row: 1px solid var(--color-neutral-800);
-  --rule-accent: 2px solid var(--color-accent);
 
-  --color-divider: var(--color-neutral-800);
-  --color-divider-strong: var(--color-neutral-700);
-
-  /* Selection edge — the 3px bar on an active list row. */
+  /* Selection edge: the 3px bar on an active list row. */
   --edge-width: 3px;
 
-  /* Launch outcome is expressed through the accent ramp and neutrals rather
-   than a separate hue set: "lost" is accent-tinted, "flew" is neutral.
-   Anything genuinely semantic (sync failure) uses --color-signal-*. */
-  --color-signal-live: var(--color-accent-500);
-  --color-signal-warn: var(--color-accent-400);
-  --color-signal-error: var(--color-accent-700);
-  --color-signal-quiet: var(--color-neutral-500);
+  /* Launch and rocket status mark: a square before the word. */
+  --status-mark-size: 6px;
 
-  /* One family. Weight and letterspacing carry the hierarchy. */
+  /* One family. Weight and size carry the hierarchy. */
   --font-heading: "Archivo", system-ui, -apple-system, sans-serif;
   --font-body: "Archivo", system-ui, -apple-system, sans-serif;
-  --font-mono: "Archivo", ui-monospace, monospace;
-  --font-heading-weight: 800;
 
-  /* Modernist scale, under new names. The legacy --text-xs…--text-3xl names
-     keep their original values in the alias block below, so components that
-     haven't been migrated yet do not silently resize. Migrate a component to
-     these --type-* names in the phase that rebuilds it. */
-  --type-kicker: 0.5938rem; /* 9.5px — uppercase micro-label */
-  --type-micro: 0.6875rem; /* 11px */
-  --type-meta: 0.78125rem; /* 12.5px — secondary meta lines */
-  --type-body: 0.8438rem; /* 13.5px — running text */
-  --type-row: 0.9063rem; /* 14.5px — list row titles */
-  --type-stat: 1.0625rem; /* 17px — stat tile values */
-  --type-title: 1.375rem; /* 22px — detail view titles */
-  --type-display: 1.75rem; /* 28px */
+  /* Five sizes, no more. */
+  --type-label: 0.6875rem; /* 11px: quiet labels, units, axes */
+  --type-body: 0.8125rem; /* 13px: running text, meta lines, controls */
+  --type-row: 0.9375rem; /* 15px: list row titles */
+  --type-title: 1.375rem; /* 22px: view titles */
+  --type-display: 2rem; /* 32px: display numerals */
 
+  /* 800 is for titles and big numerals only; controls are 600. */
   --weight-normal: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
-  --weight-bold: 700;
   --weight-extrabold: 800;
 
-  /* Kicker: the uppercase micro-label used above every value in the system. */
-  --kicker-size: var(--type-kicker);
-  --kicker-tracking: 0.16em;
+  /* The label above or beside a value: small, medium weight, sentence case,
+   untracked. Pair with `color: var(--color-text-muted)`. */
+  --font-label: var(--weight-medium) var(--type-label) / 1.4 var(--font-body);
 
   --tracking-tight: -0.02em;
   --tracking-title: -0.012em;
-  --tracking-wide: 0.08em;
 
   --space-1: 0.25rem;
   --space-1-5: 0.375rem;
@@ -159,6 +145,10 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
+  /* The one side margin: sidebar and view bodies, list rows, globe overlays.
+   Narrows on phones below. */
+  --gutter: var(--space-4);
+
   --radius-sm: 0;
   --radius-md: 0;
   --radius-lg: 0;
@@ -168,28 +158,18 @@
 
   --header-height: 64px;
   --header-height-mobile: 56px;
-  --header-brand-width: 232px;
-  --sidebar-width: 420px;
-  --sidebar-width-tablet: 360px;
-  --sidebar-width-mobile: 100%;
-  --sidebar-width-min: 320px;
-  --sidebar-width-max: 600px;
+  /* About a quarter of the window, so the globe keeps most of it at any size. */
+  --sidebar-width: clamp(280px, 24vw, 380px);
   --timeline-height: 148px;
   --timeline-height-mobile: 168px;
-  --timeline-active-height: 0px;
-  --legend-width: 208px;
   --inset-width: 236px;
-  --overlay-gutter: 20px;
+  --inset-width-mobile: 188px;
+  --overlay-gutter: var(--gutter);
+  /* The launch manifest's date column: fits "NET Sep" at row size. */
+  --date-column-width: 4.5rem;
 
-  --bp-mobile: 768px;
-  --bp-tablet: 1024px;
-  --bp-desktop: 1280px;
-  --bp-xl: 1536px;
-
-  --z-base: 0;
   --z-globe: 1;
   --z-sidebar: 10;
-  --z-timeline: 15;
   --z-legend: 20;
   --z-header: 100;
   --z-dropdown: 200;
@@ -198,16 +178,16 @@
 
   /* Flat system: depth comes from the rule and the ground step, not blur.
    Shadows stay for the few genuinely floating things (dialogs). */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.34);
-  --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.38);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.44);
   --shadow-xl: 0 18px 40px rgba(0, 0, 0, 0.48);
-  --shadow-2xl: 0 24px 48px rgba(0, 0, 0, 0.52);
-  --shadow-inner: inset 0 2px 4px rgba(0, 0, 0, 0.3);
 
   --transition-fast: 120ms cubic-bezier(0.2, 0, 0.2, 1);
   --transition-base: 180ms cubic-bezier(0.2, 0, 0.2, 1);
   --transition-slow: 280ms cubic-bezier(0.2, 0, 0.2, 1);
-  --transition-spring: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: var(--space-3);
+  }
 }

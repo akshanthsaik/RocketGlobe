@@ -1,16 +1,15 @@
 .load-more-btn {
   display: block;
-  width: calc(100% - 36px);
-  margin: 16px 18px 24px;
-  padding: 9px var(--space-5);
+  width: calc(100% - 2 * var(--gutter));
+  margin: var(--space-4) var(--gutter) var(--space-6);
+  padding: var(--space-2) var(--space-5);
   background: transparent;
   border: 2px solid var(--color-neutral-800);
   border-radius: 0;
   color: var(--color-text-3);
   font-family: var(--font-heading);
-  font-size: var(--type-meta);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: 0.02em;
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition:
     background-color var(--transition-fast),
@@ -20,13 +19,6 @@
 
 .load-more-btn:hover {
   background: var(--color-surface);
-  border-color: var(--color-accent);
-  color: var(--color-accent-400);
-}
-
-@media (max-width: 640px) {
-  .load-more-btn {
-    width: calc(100% - 28px);
-    margin: 14px 14px 20px;
-  }
+  border-color: var(--color-neutral-700);
+  color: var(--color-text);
 }

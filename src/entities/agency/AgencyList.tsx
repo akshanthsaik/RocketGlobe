@@ -1,4 +1,5 @@
 import type { Agency } from "../../api/types";
+import { monogram } from "../../domain/format";
 import { getCountryLabel } from "../../domain/geo/countries";
 import {
   EntityListView,
@@ -42,7 +43,7 @@ const AGENCY_LIST: EntityListConfig<Agency> = {
           <img src={agency.logo_url} alt={agency.name} />
         ) : (
           <div className="entity-row-monogram">
-            {agency.abbrev?.substring(0, 2) || agency.name.substring(0, 2)}
+            {monogram(agency.abbrev || agency.name)}
           </div>
         )
       }
@@ -58,10 +59,6 @@ const AGENCY_LIST: EntityListConfig<Agency> = {
       onOpen={open}
     />
   ),
-  empty: {
-    title: "No agencies match that",
-    text: "The whole database is already on this machine; this is a filter result, not a loading state.",
-  },
 };
 
 export const AgencyList = () => <EntityListView config={AGENCY_LIST} />;

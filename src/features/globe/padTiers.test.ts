@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { PAD_TIERS, tierFor } from "./padTiers";
+import { AGENCY_COUNTRY_TIERS, PAD_TIERS, tierFor } from "./padTiers";
+
+/** WCAG relative luminance of a #rrggbb colour. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 
 describe("tierFor", () => {
   it("keeps the original boundaries", () => {
@@ -30,5 +39,19 @@ describe("tierFor", () => {
   it("never returns undefined for a negative or absurd count", () => {
     expect(tierFor(-5).label).toBe("Never flown");
     expect(tierFor(1_000_000).label).toBe("100 or more");
+  });
+});
+
+describe("activity ramp", () => {
+  const fills = PAD_TIERS.flatMap((tier) => (tier.fill ? [tier.fill] : []));
+
+  it("is brightest for the busiest tier and dims as activity falls", () => {
+    const values = fills.map(luminance);
+    expect(values).toEqual([...values].sort((a, b) => b - a));
+    expect(new Set(values).size).toBe(values.length);
+  });
+
+  it("shades agency countries with the same ramp as the pads", () => {
+    expect(AGENCY_COUNTRY_TIERS.map((tier) => tier.fill)).toEqual(fills);
   });
 });

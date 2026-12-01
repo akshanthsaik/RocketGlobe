@@ -6,7 +6,7 @@ export function StatRow({
   return (
     <div className="view-stats">
       {stats.map((stat) => (
-        <div key={stat.label} className="view-stat">
+        <div key={stat.label}>
           <div className="view-stat-value">{stat.value}</div>
           <div className="view-stat-label">{stat.label}</div>
         </div>

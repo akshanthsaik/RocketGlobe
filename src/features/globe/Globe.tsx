@@ -236,9 +236,9 @@ export function Globe() {
       </div>
 
       {!layers && (
-        <div className="globe-loading-overlay">
-          <div className="loading-spinner" />
-          <div className="loading-text">Initializing globe...</div>
+        <div className="globe-loading-overlay" role="status">
+          <div className="loading-bar" />
+          <div className="loading-text">Starting the globe…</div>
         </div>
       )}
     </div>

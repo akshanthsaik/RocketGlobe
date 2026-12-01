@@ -3,7 +3,8 @@ import type { ComponentProps } from "react";
 import {
   List,
   X,
-  ArrowClockwise,
+  ChartBar,
+  Globe,
   SkipBack,
   Play,
   Pause,
@@ -16,7 +17,8 @@ import {
 type IconName =
   | "menu"
   | "close"
-  | "refresh"
+  | "history"
+  | "globe"
   | "timeline-prev"
   | "timeline-play"
   | "timeline-pause"
@@ -30,7 +32,8 @@ type PhosphorIcon = typeof List;
 const COMPONENTS: Record<IconName, PhosphorIcon> = {
   menu: List,
   close: X,
-  refresh: ArrowClockwise,
+  history: ChartBar,
+  globe: Globe,
   "timeline-prev": SkipBack,
   "timeline-play": Play,
   "timeline-pause": Pause,

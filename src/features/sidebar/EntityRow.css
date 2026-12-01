@@ -1,15 +1,13 @@
-/* Title and meta on the left, the launch count large on the right, so a
-   list scans as a ranking. */
+/* Title and meta on the left, the launch count as a right-aligned column
+   under the list's "Launches" head, so a list scans as a ranking. */
 .entity-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  padding: 13px 18px;
+  padding: var(--space-3) var(--gutter);
   text-align: left;
-  background: transparent;
-  border: 0;
   border-bottom: var(--rule-row);
   border-left: var(--edge-width) solid transparent;
   color: var(--color-text);
@@ -40,12 +38,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
 }
 
 .entity-row-name {
   font-family: var(--font-heading);
-  font-weight: var(--weight-extrabold);
+  font-weight: var(--weight-semibold);
   font-size: var(--type-row);
   letter-spacing: var(--tracking-title);
   color: var(--color-text);
@@ -55,36 +53,23 @@
 }
 
 .entity-row-sub {
-  margin-top: 3px;
-  font-size: var(--type-meta);
+  margin-top: var(--space-1);
+  font-size: var(--type-body);
   color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.entity-row-stats {
-  flex: none;
-  text-align: right;
-}
-
 .entity-row-count {
-  display: block;
   font-family: var(--font-heading);
   font-weight: var(--weight-extrabold);
-  font-size: var(--type-stat);
+  font-size: var(--type-title);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-tight);
   line-height: 1.1;
+  text-align: right;
   color: var(--color-text);
-}
-
-.entity-row-count-label {
-  display: block;
-  font-size: var(--type-kicker);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
 }
 
 .entity-row-media {
@@ -92,7 +77,6 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  flex: none;
   overflow: hidden;
   background: var(--color-surface-raised);
 }
@@ -101,23 +85,16 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 4px;
+  padding: var(--space-1);
 }
 
 .entity-row-monogram {
   font-family: var(--font-heading);
-  font-weight: var(--weight-extrabold);
-  font-size: var(--type-meta);
-  letter-spacing: 0.02em;
+  font-weight: var(--weight-semibold);
+  font-size: var(--type-body);
   color: var(--color-text-3);
 }
 
 .entity-row-tag {
-  font-size: var(--type-meta);
-}
-
-@media (max-width: 640px) {
-  .entity-row {
-    padding: 12px 14px;
-  }
+  font-size: var(--type-body);
 }

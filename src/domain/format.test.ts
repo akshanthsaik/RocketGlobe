@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatTimeAgo } from "./format";
+import { formatCountdown, formatDateParts, formatTimeAgo } from "./format";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const before = (ms: number) => new Date(NOW - ms).toISOString();
@@ -44,5 +44,32 @@ describe("formatTimeAgo", () => {
 
   it("falls back to the date after a week", () => {
     expect(formatTimeAgo("2026-11-01T12:00:00Z", NOW)).toMatch(/Nov 1, 2026/);
+  });
+});
+
+describe("formatDateParts", () => {
+  // Built from local fields, so the expectations hold in any time zone.
+  const local = (...args: [number, number, number, number, number]) =>
+    new Date(...args).toISOString();
+
+  it("splits a date into day, month, year and 24-hour local time", () => {
+    expect(formatDateParts(local(2026, 7, 30, 14, 32))).toEqual({
+      day: "30",
+      month: "Aug",
+      year: "2026",
+      time: "14:32",
+    });
+  });
+
+  it("pads the time but not the day", () => {
+    expect(formatDateParts(local(1957, 9, 4, 7, 5))).toMatchObject({
+      day: "4",
+      month: "Oct",
+      time: "07:05",
+    });
+  });
+
+  it.each([null, undefined, "", "soon"])("returns null for %s", (value) => {
+    expect(formatDateParts(value)).toBeNull();
   });
 });

@@ -1,10 +1,6 @@
 /* Docked panel to the left of the globe. Drag-resizable on
-   desktop, a full-width drawer on mobile.
-   
-   Only three things live inside it: the breadcrumb trail, the
-   active view, and the resize handle. Styles for a header,
-   title, close button and footer were carried here from an
-   earlier layout and matched no markup — they are gone. */
+   desktop, a full-width drawer on mobile. It holds the breadcrumb
+   trail, the active view, and the resize handle. */
 .sidebar {
   position: relative;
   z-index: var(--z-sidebar);
@@ -20,13 +16,13 @@
 
 /* The navigation stack, one crumb per pushed view. Cross-links
    between entity types can run deep, so crumbs truncate rather
-   than wrap the trail onto a second line. */
+   than run long. Earlier crumbs are underlined links. */
 .sidebar-breadcrumbs {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: 10px var(--space-4);
+  padding: var(--space-2-5) var(--gutter);
   background: var(--color-bg);
   border-bottom: var(--rule-section);
 }
@@ -43,12 +39,12 @@
   padding: 2px 0;
   background: transparent;
   border: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text-2);
   font-family: var(--font-heading);
-  font-size: var(--type-kicker);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -62,7 +58,8 @@
 
 /* The current view is the end of the trail, not a link. */
 .breadcrumb-btn.current {
-  color: var(--color-accent-400);
+  color: var(--color-text);
+  text-decoration: none;
   cursor: default;
 }
 
@@ -72,7 +69,7 @@
 
 .breadcrumb-separator {
   color: var(--color-text-dim);
-  font-size: var(--type-kicker);
+  font-size: var(--type-body);
 }
 
 /* Each view manages its own scrolling, so the frame does not. */
@@ -117,13 +114,7 @@
 }
 
 .sidebar-resize-handle:active::before {
-  background: var(--color-accent);
-}
-
-@media (max-width: 1023px) {
-  .sidebar {
-    width: var(--sidebar-width-tablet);
-  }
+  background: var(--color-neutral-400);
 }
 
 /* Mobile: a drawer over the globe, with a click-away backdrop. */
@@ -156,10 +147,6 @@
 
   .sidebar-backdrop.visible {
     display: block;
-  }
-
-  .sidebar-breadcrumbs {
-    padding: 10px var(--space-3);
   }
 
   .breadcrumb-btn {

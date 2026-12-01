@@ -22,7 +22,7 @@ const rows = () =>
       row.getAttribute("aria-label")?.replace("Open details for ", ""),
     );
 
-const count = () => document.querySelector(".list-count")?.textContent;
+const count = () => document.querySelector(".result-count")?.textContent;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -54,9 +54,31 @@ describe("EntityListView (rockets)", () => {
     expect(rows()).toEqual(expected);
     expect(count()).toBe(`${expected.length} of ${expected.length} rockets`);
     expect(store().entitySearch.rocket).toBe(query);
-    expect(Boolean(screen.queryByText("No rockets match that"))).toBe(
+    expect(Boolean(screen.queryByText(`No rockets match “${query}”.`))).toBe(
       expected.length === 0,
     );
+  });
+
+  it("clears a search that matched nothing", () => {
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "soyuz" },
+    });
+    act(() => vi.advanceTimersByTime(200));
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByRole("textbox")).toHaveProperty("value", "");
+    expect(store().entitySearch.rocket).toBe("");
+  });
+
+  it("names the chip when it leaves nothing to show", () => {
+    act(() =>
+      seedStore({ rockets: rockets.filter((r) => r.is_active), launches }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retired" }));
+    expect(
+      screen.getByText("No retired rockets in the local copy."),
+    ).toBeTruthy();
   });
 
   it.each([

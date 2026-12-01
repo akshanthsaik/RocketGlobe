@@ -7,37 +7,35 @@
   transform: translate(-50%, -50%);
   z-index: var(--z-loading);
   width: min(420px, calc(100vw - 2 * var(--space-8)));
-  padding: 22px 24px;
+  padding: var(--space-5) var(--space-6);
   background: var(--color-bg);
   border: 2px solid var(--color-neutral-800);
   box-shadow: var(--shadow-lg);
 }
 
 .startup-notice.error {
-  border-color: var(--color-accent-700);
+  border-color: var(--color-neutral-600);
 }
 
 .startup-rule {
   width: 28px;
   height: 2px;
-  margin-bottom: 16px;
-  background: var(--color-accent);
+  margin-bottom: var(--space-4);
+  background: var(--color-neutral-700);
 }
 
 .startup-kicker {
-  margin-bottom: 5px;
-  font-size: var(--type-kicker);
-  letter-spacing: var(--kicker-tracking);
-  text-transform: uppercase;
+  margin-bottom: var(--space-1);
+  font: var(--font-label);
   color: var(--color-text-muted);
 }
 
 .startup-notice.error .startup-kicker {
-  color: var(--color-accent-400);
+  color: var(--color-text-2);
 }
 
 .startup-title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
   font-weight: var(--weight-extrabold);
   font-size: var(--type-title);
@@ -57,26 +55,26 @@
 /* The raw failure, kept but demoted — useful when reporting a problem,
    noise while reading the explanation above it. */
 .startup-detail {
-  margin: 12px 0 0;
-  padding: 9px 11px;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   border-left: var(--edge-width) solid var(--color-neutral-800);
-  font-size: var(--type-micro);
+  font-size: var(--type-label);
   line-height: 1.5;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .startup-retry {
-  margin-top: 16px;
-  padding: 9px 16px;
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-4);
   background: var(--color-accent);
   border: 2px solid var(--color-accent);
   border-radius: 0;
   color: var(--color-neutral-100);
   font-family: var(--font-heading);
-  font-size: var(--type-meta);
-  font-weight: var(--weight-extrabold);
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
@@ -87,6 +85,6 @@
 
 @media (max-width: 640px) {
   .startup-notice {
-    padding: 18px 18px;
+    padding: var(--space-4);
   }
 }

@@ -1,12 +1,15 @@
 import type { Rocket } from "../../api/types";
-import { formatNumber, monogram } from "../../domain/format";
+import { formatNumber } from "../../domain/format";
 import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { EntityLaunches } from "../../features/sidebar/detail/EntityLaunches";
+import { FactList } from "../../features/sidebar/detail/FactList";
+import { presentFacts } from "../../features/sidebar/detail/facts";
 import { StatRow } from "../../features/sidebar/detail/StatRow";
+import { ViewSection } from "../../features/sidebar/detail/ViewSection";
 import { useEntityLaunches } from "../../hooks/useEntityLaunches";
 import { useAppStore } from "../../store";
 import { StatusBadge } from "../../ui/StatusBadge";
-import { ThreadLink } from "../../ui/ThreadLink";
+import { RelatedLink } from "../../ui/RelatedLink";
 import "./RocketDetail.css";
 
 /** Bars are drawn against fixed references sized past the largest vehicles
@@ -34,28 +37,25 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
       : undefined;
 
   // Every spec is nullable in the feed; absent ones are dropped, not zeroed.
-  const specs: { key: string; value: string }[] = [
-    rocket.family ? { key: "Family", value: rocket.family } : null,
-    rocket.variant ? { key: "Variant", value: rocket.variant } : null,
+  const specs = presentFacts([
+    rocket.family ? { k: "Family", v: rocket.family } : null,
+    rocket.variant ? { k: "Variant", v: rocket.variant } : null,
     rocket.length != null
-      ? { key: "Height", value: `${formatNumber(rocket.length)} m` }
+      ? { k: "Height", v: `${formatNumber(rocket.length)} m` }
       : null,
     rocket.diameter != null
-      ? { key: "Diameter", value: `${formatNumber(rocket.diameter)} m` }
+      ? { k: "Diameter", v: `${formatNumber(rocket.diameter)} m` }
       : null,
     rocket.launch_mass != null
-      ? { key: "Launch mass", value: `${formatNumber(rocket.launch_mass)} t` }
+      ? { k: "Launch mass", v: `${formatNumber(rocket.launch_mass)} t` }
       : null,
     rocket.thrust != null
-      ? { key: "Thrust", value: `${formatNumber(rocket.thrust)} kN` }
+      ? { k: "Thrust", v: `${formatNumber(rocket.thrust)} kN` }
       : null,
     rocket.is_reusable != null
-      ? {
-          key: "Reusable",
-          value: rocket.is_reusable ? "Yes" : "Expendable",
-        }
+      ? { k: "Reusable", v: rocket.is_reusable ? "Yes" : "Expendable" }
       : null,
-  ].filter((row): row is { key: string; value: string } => row !== null);
+  ]);
 
   const payloads = [
     { key: "Low Earth orbit", value: rocket.leo_capacity },
@@ -99,14 +99,7 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
                 />
               </div>
             )}
-            <dl className="spec-table">
-              {specs.map((spec) => (
-                <div key={spec.key} className="spec-row">
-                  <dt className="spec-key">{spec.key}</dt>
-                  <dd className="spec-value">{spec.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <FactList facts={specs} />
           </div>
         </section>
       )}
@@ -150,12 +143,13 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
       )}
 
       {manufacturer && (
-        <ThreadLink
-          mono={monogram(manufacturer.abbrev || manufacturer.name)}
-          kind="Manufacturer"
-          title={manufacturer.name}
-          onClick={() => navigateTo("agency", manufacturer.id)}
-        />
+        <ViewSection title="Related">
+          <RelatedLink
+            kind="Manufacturer"
+            title={manufacturer.name}
+            onClick={() => navigateTo("agency", manufacturer.id)}
+          />
+        </ViewSection>
       )}
 
       <StatRow
@@ -170,7 +164,7 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
         upcoming={upcomingLaunches}
         past={pastLaunches}
         total={launches.length}
-        emptyText="This vehicle is in the database but no launch in the local copy references it."
+        empty="No launches of this rocket on record."
       />
     </DetailLayout>
   );

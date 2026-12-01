@@ -3,7 +3,7 @@ import { formatCoordinates } from "../../domain/format";
 import { getCountryLabel } from "../../domain/geo/countries";
 import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { EntityLaunches } from "../../features/sidebar/detail/EntityLaunches";
-import { FactGrid } from "../../features/sidebar/detail/FactGrid";
+import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
 import { StatRow } from "../../features/sidebar/detail/StatRow";
 import { useEntityLaunches } from "../../hooks/useEntityLaunches";
@@ -36,7 +36,7 @@ export function PadDetailView({ item: pad }: { item: Pad }) {
 
       <section className="view-block">
         <div className="view-kicker">Location</div>
-        <FactGrid facts={facts} />
+        <FactList facts={facts} />
         {pad.map_url && (
           <a
             className="view-link"
@@ -61,7 +61,7 @@ export function PadDetailView({ item: pad }: { item: Pad }) {
         upcoming={upcomingLaunches}
         past={pastLaunches}
         total={launches.length}
-        emptyText="This pad is in the database but no launch in the local copy flies from it."
+        empty="No launches from this pad on record."
       />
     </DetailLayout>
   );

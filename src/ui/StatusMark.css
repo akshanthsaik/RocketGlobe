@@ -1,0 +1,55 @@
+/* A square then the word, with no box: the square carries the state. */
+.status-mark {
+  display: inline-block;
+  flex: none;
+  max-width: 160px;
+  font: var(--font-label);
+  color: var(--color-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-mark.large {
+  font-size: var(--type-body);
+}
+
+.status-mark::before {
+  content: "";
+  display: inline-block;
+  width: var(--status-mark-size);
+  height: var(--status-mark-size);
+  margin-right: var(--space-1-5);
+  vertical-align: 0.1em;
+  border: 1px solid var(--color-neutral-600);
+}
+
+.status-mark.tone-accent {
+  color: var(--color-text);
+}
+
+.status-mark.tone-accent::before {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.status-mark.tone-solid::before {
+  background: var(--color-neutral-500);
+  border-color: var(--color-neutral-500);
+}
+
+.status-mark.tone-alert {
+  color: var(--color-text-2);
+}
+
+.status-mark.tone-alert::before {
+  border-color: var(--color-text-2);
+}
+
+.status-mark.tone-muted {
+  color: var(--color-text-dim);
+}
+
+.status-mark.tone-muted::before {
+  border-color: var(--color-neutral-800);
+}

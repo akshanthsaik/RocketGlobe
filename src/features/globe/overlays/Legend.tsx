@@ -7,54 +7,53 @@ interface LegendProps {
   mode: GlobeMode;
 }
 
+interface Swatch {
+  label: string;
+  size: number;
+  fill: string | null;
+}
+
+/** Country fills are areas, not markers, so they share one swatch size. */
+const COUNTRY_SWATCH_SIZE = 14;
+
 export function Legend({ mode }: LegendProps) {
   // Rockets mode shades nothing by a scale.
   if (mode === "rockets") return null;
 
-  if (mode === "agencies") {
-    return (
-      <div className="globe-legend">
-        <div className="legend-title">Agencies headquartered, by country</div>
-        <div className="legend-items">
-          {AGENCY_COUNTRY_TIERS.map((tier) => (
-            <div key={tier.label} className="legend-item">
-              <span
-                className="legend-swatch"
-                style={{
-                  width: "14px",
-                  height: "14px",
-                  background: tier.fill,
-                  borderColor: tier.fill,
-                }}
-              />
-              <span className="legend-label">{tier.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const isAgencies = mode === "agencies";
+  const swatches: Swatch[] = isAgencies
+    ? AGENCY_COUNTRY_TIERS.map((tier) => ({
+        label: tier.label,
+        size: COUNTRY_SWATCH_SIZE,
+        fill: tier.fill,
+      }))
+    : PAD_TIERS.map((tier) => ({
+        label: tier.label,
+        size: tier.size,
+        fill: tier.fill,
+      }));
 
   return (
-    <div className="globe-legend">
-      <div className="legend-title">Pad activity: lifetime launches</div>
-      <div className="legend-items">
-        {PAD_TIERS.map((tier) => (
-          <div key={tier.label} className="legend-item">
-            {/* Swatches use each tier's real marker size. */}
-            <span
-              className="legend-swatch"
-              style={{
-                width: `${tier.size}px`,
-                height: `${tier.size}px`,
-                background: tier.fill ?? "transparent",
-                borderColor: tier.fill ?? PALETTE.outlineUnfilled,
-              }}
-            />
-            <span className="legend-label">{tier.label}</span>
-          </div>
-        ))}
-      </div>
+    <div
+      className="globe-legend"
+      role="group"
+      aria-label={isAgencies ? "Agencies per country" : "Launches per pad"}
+    >
+      {swatches.map((swatch) => (
+        <span key={swatch.label} className="legend-item">
+          {/* Pad swatches use each tier's real marker size. */}
+          <span
+            className="legend-swatch"
+            style={{
+              width: `${swatch.size}px`,
+              height: `${swatch.size}px`,
+              background: swatch.fill ?? "transparent",
+              borderColor: swatch.fill ?? PALETTE.outlineUnfilled,
+            }}
+          />
+          <span className="legend-label">{swatch.label}</span>
+        </span>
+      ))}
     </div>
   );
 }

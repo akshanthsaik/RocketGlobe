@@ -11,7 +11,6 @@ export function Attribution() {
       target="_blank"
       rel="noreferrer"
       aria-label="Data from Launch Library 2 by The Space Devs"
-      title="Launch Library 2 by The Space Devs"
     >
       <img className="globe-attribution-logo" src="/ll2-logo.svg" alt="" />
       <span>Launch Library 2</span>

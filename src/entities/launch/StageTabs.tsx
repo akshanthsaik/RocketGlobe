@@ -3,10 +3,10 @@ import { getStageCounts, type LaunchStage } from "../../domain/launches/stages";
 import { useAppStore } from "../../store";
 import "./StageTabs.css";
 
-const STAGES: { id: LaunchStage; label: string; gloss: string }[] = [
-  { id: "upcoming", label: "Upcoming", gloss: "Maybe" },
-  { id: "decided", label: "Decided", gloss: "Confirmed" },
-  { id: "previous", label: "Previous", gloss: "Done" },
+const STAGES: { id: LaunchStage; label: string }[] = [
+  { id: "upcoming", label: "Upcoming" },
+  { id: "decided", label: "Decided" },
+  { id: "previous", label: "Previous" },
 ];
 
 export function StageTabs() {
@@ -26,7 +26,6 @@ export function StageTabs() {
           aria-selected={stage === tab.id}
           onClick={() => setLaunchStage(tab.id)}
         >
-          <span className="tab-strip-gloss">{tab.gloss}</span>
           <span className="tab-strip-line">
             <span className="tab-strip-label">{tab.label}</span>
             <span className="tab-strip-count">{counts[tab.id]}</span>

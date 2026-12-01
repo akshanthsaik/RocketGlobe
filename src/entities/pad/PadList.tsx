@@ -24,10 +24,6 @@ const PAD_LIST: EntityListConfig<Pad> = {
       onOpen={open}
     />
   ),
-  empty: {
-    title: "No pads match that",
-    text: "The whole database is already on this machine; this is a search result, not a loading state.",
-  },
 };
 
 export const PadList = () => <EntityListView config={PAD_LIST} />;

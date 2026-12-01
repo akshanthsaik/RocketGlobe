@@ -36,7 +36,7 @@ export function Sidebar() {
       )}
       <aside
         className="sidebar open"
-        style={isMobile ? undefined : { width: `${width}px` }}
+        style={isMobile || !width ? undefined : { width }}
         aria-label="Sidebar"
       >
         <Breadcrumbs />

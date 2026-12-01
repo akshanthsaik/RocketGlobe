@@ -11,17 +11,14 @@
 }
 
 .inset-kicker {
-  font-size: var(--type-kicker);
-  letter-spacing: var(--kicker-tracking);
-  text-transform: uppercase;
+  font: var(--font-label);
   color: var(--color-text-muted);
 }
 
 .inset-title {
   font-family: var(--font-heading);
-  font-weight: var(--weight-extrabold);
-  font-size: var(--type-meta);
-  letter-spacing: -0.01em;
+  font-weight: var(--weight-semibold);
+  font-size: var(--type-body);
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -29,7 +26,7 @@
 }
 
 .inset-coords {
-  font-size: var(--type-micro);
+  font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-3);
 }
@@ -50,7 +47,7 @@
   display: flex;
   justify-content: space-between;
   margin-top: 6px;
-  font-size: var(--type-micro);
+  font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
@@ -58,7 +55,7 @@
 .inset-activity {
   padding: 8px 12px;
   border-top: var(--rule-section);
-  font-size: var(--type-micro);
+  font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-3);
 }
@@ -66,7 +63,7 @@
 .inset-launch {
   padding: 9px 12px;
   border-top: var(--rule-section);
-  font-size: var(--type-micro);
+  font-size: var(--type-label);
   color: var(--color-text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -75,7 +72,7 @@
 
 @media (max-width: 767px) {
   .globe-overlays .pad-inset-view {
-    width: 188px;
+    width: var(--inset-width-mobile);
   }
 
   .inset-history-bars {

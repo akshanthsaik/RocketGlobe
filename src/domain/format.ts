@@ -22,36 +22,28 @@ export function formatDate(dateString?: string | null): string {
   }
 }
 
-/** Date and time as separate strings, for two-line card layouts. */
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * A date split for a manifest column, in local time: "30", "Aug", "2026",
+ * "14:32". Null when the date is missing or unparseable.
+ */
 export function formatDateParts(dateString?: string | null): {
-  date: string;
+  day: string;
+  month: string;
+  year: string;
   time: string;
-} {
-  if (!dateString) return { date: "TBD", time: "" };
+} | null {
+  if (!dateString) return null;
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return null;
 
-  try {
-    const date = new Date(dateString);
-
-    if (isNaN(date.getTime())) {
-      return { date: "Invalid Date", time: "" };
-    }
-
-    const datePart = date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-
-    const timePart = date.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    });
-
-    return { date: datePart, time: timePart };
-  } catch {
-    return { date: "Invalid Date", time: "" };
-  }
+  return {
+    day: String(date.getDate()),
+    month: date.toLocaleDateString("en-US", { month: "short" }),
+    year: String(date.getFullYear()),
+    time: `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`,
+  };
 }
 
 /** Date only, e.g. "Jul 16, 1969". */

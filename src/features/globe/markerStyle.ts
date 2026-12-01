@@ -63,9 +63,9 @@ export const AGENCY_MARKER_STYLE: MarkerStyle = {
 /** Added to the base diameter on hover. */
 const HOVER_SIZE_BONUS = 6;
 /**
- * White rather than an accent colour: the accent ramp carries activity, so
- * reusing it would make the loudest tier indistinguishable from a hovered quiet
- * one. White also reads on the unfilled tier, which has no fill to brighten.
+ * White rather than the accent, which means selection, not hover. White also
+ * reads on the unfilled tier; on the near-white loudest tier the size bonus
+ * carries the hover.
  */
 const HOVER_OUTLINE = PALETTE.white;
 

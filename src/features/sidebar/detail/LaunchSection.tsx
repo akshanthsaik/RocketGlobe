@@ -2,6 +2,7 @@ import { useAppStore } from "../../../store";
 import { usePaginatedList } from "../../../hooks/usePaginatedList";
 import { LaunchCard } from "../../../entities/launch/LaunchCard";
 import type { Launch } from "../../../api/types";
+import { ViewSection } from "./ViewSection";
 
 const PAGE_SIZE = 10;
 
@@ -27,12 +28,7 @@ export function LaunchSection({ title, launches }: LaunchSectionProps) {
   const remaining = launches.length - visibleItems.length;
 
   return (
-    <section className="view-section">
-      <div className="view-section-header">
-        <h3 className="view-section-title">{title}</h3>
-        <span className="view-section-count">{launches.length}</span>
-      </div>
-
+    <ViewSection title={title} count={launches.length}>
       <div>
         {visibleItems.map((launch) => (
           <LaunchCard
@@ -56,6 +52,6 @@ export function LaunchSection({ title, launches }: LaunchSectionProps) {
           <span className="view-more-rest">{remaining} left</span>
         </button>
       )}
-    </section>
+    </ViewSection>
   );
 }

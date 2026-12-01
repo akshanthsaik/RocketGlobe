@@ -1,6 +1,19 @@
 import type { Launch } from "../../api/types";
-import { getLaunchChip } from "../../domain/launches/chip";
-import "./StatusChip.css";
+import {
+  getLaunchChip,
+  type LaunchChipVariant,
+} from "../../domain/launches/chip";
+import { StatusMark, type StatusTone } from "../../ui/StatusMark";
+
+const TONES: Record<LaunchChipVariant, StatusTone> = {
+  go: "accent",
+  flew: "solid",
+  qualified: "alert",
+  lost: "alert",
+  pending: "outline",
+  hold: "outline",
+  unknown: "muted",
+};
 
 interface StatusChipProps {
   launch: Pick<Launch, "status" | "status_abbrev">;
@@ -10,11 +23,11 @@ interface StatusChipProps {
 export function StatusChip({ launch, large = false }: StatusChipProps) {
   const chip = getLaunchChip(launch);
   return (
-    <span
-      className={`status-chip${large ? " large" : ""} chip-${chip.variant}`}
+    <StatusMark
+      tone={TONES[chip.variant]}
+      label={chip.label}
       title={chip.raw ?? undefined}
-    >
-      {chip.label}
-    </span>
+      large={large}
+    />
   );
 }

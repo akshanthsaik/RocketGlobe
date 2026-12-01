@@ -14,7 +14,6 @@ import "../../features/sidebar/ListView.css";
 import { LaunchCard } from "./LaunchCard";
 import { LaunchFilterBar } from "./LaunchFilterBar";
 import { StageTabs } from "./StageTabs";
-import "./LaunchList.css";
 
 const PAGE_SIZE = 150;
 
@@ -44,6 +43,14 @@ export function LaunchList() {
     search.reset();
   };
 
+  const searchOnly = activeFilterCount === 1 && query.searchQuery !== "";
+  const emptyTitle =
+    activeFilterCount === 0
+      ? "No launches in this stage."
+      : searchOnly
+        ? `No launches match “${query.searchQuery}”.`
+        : "No launches match these filters.";
+
   return (
     <div className="list-view">
       <div className="list-view-header">
@@ -53,22 +60,12 @@ export function LaunchList() {
           placeholder="Search launches by name or mission"
         />
         <StageTabs />
-        <LaunchFilterBar />
-        <div className="result-line">
-          <span className="result-count">
-            {Math.min(visibleCount, launches.length)} of {launches.length}{" "}
-            launches
-          </span>
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              className="clear-filters-btn"
-              onClick={handleClearFilters}
-            >
-              Clear {activeFilterCount}{" "}
-              {activeFilterCount === 1 ? "filter" : "filters"}
-            </button>
-          )}
+        <LaunchFilterBar
+          onClear={activeFilterCount > 0 ? handleClearFilters : undefined}
+        />
+        <div className="result-count">
+          {Math.min(visibleCount, launches.length)} of {launches.length}{" "}
+          launches
         </div>
       </div>
 
@@ -90,12 +87,15 @@ export function LaunchList() {
         ))}
         {launches.length === 0 && (
           <EmptyState
-            title={
+            title={emptyTitle}
+            action={
               activeFilterCount > 0
-                ? "Nothing matches those filters"
-                : "No launches in this stage"
+                ? {
+                    label: searchOnly ? "Clear search" : "Clear filters",
+                    onClick: handleClearFilters,
+                  }
+                : undefined
             }
-            text="Every launch is already loaded on this machine, so nothing is still arriving. Loosen a filter, or clear them all and start over."
           />
         )}
         {canLoadMore && <LoadMoreButton onClick={loadMore} />}

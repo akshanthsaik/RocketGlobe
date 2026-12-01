@@ -1,5 +1,7 @@
-/* A single top-right column, opposite the stat tiles. Stacking
-   is what keeps these from colliding as controls are added. */
+/* A single top-right column, opposite the mode total. Stacking keeps these
+   from colliding as controls are added. Every button takes the column's width
+   with its content centred, so the stack reads as one block; the minimum width
+   keeps it from shifting when the timeline label toggles. */
 .globe-overlays .globe-controls {
   position: absolute;
   top: var(--overlay-gutter);
@@ -7,7 +9,8 @@
   z-index: var(--z-legend);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: stretch;
+  min-width: 9rem;
   gap: 2px;
   pointer-events: auto;
 }
@@ -15,16 +18,16 @@
 .globe-control {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-bg);
   border: 2px solid var(--color-neutral-800);
   border-radius: 0;
   color: var(--color-text-2);
   font-family: var(--font-heading);
-  font-size: var(--type-meta);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: 0.02em;
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -34,14 +37,15 @@
 }
 
 .globe-control:hover {
-  border-color: var(--color-accent-700);
+  border-color: var(--color-neutral-700);
   color: var(--color-text);
 }
 
+/* Same active state as .filter-chip in ui/ChipGroup.css. */
 .globe-control.active {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-neutral-100);
+  background: var(--color-surface);
+  border-top-color: var(--color-accent);
+  color: var(--color-text);
 }
 
 .globe-control svg {
@@ -49,16 +53,18 @@
 }
 
 @media (max-width: 767px) {
+  /* Icon-only buttons need no shared label width. */
   .globe-overlays .globe-controls {
     top: var(--space-3);
     right: var(--space-3);
+    min-width: 0;
   }
 
   .globe-control {
-    padding: 7px 9px;
+    padding: var(--space-2);
   }
 
-  /* Icons alone below this width — the stat tiles need the room. */
+  /* Icons alone below this width: the mode total needs the room. */
   .globe-control-label {
     display: none;
   }

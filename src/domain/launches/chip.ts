@@ -1,6 +1,6 @@
 import type { Launch } from "../../api/types";
 
-type LaunchChipVariant =
+export type LaunchChipVariant =
   | "go"
   | "pending"
   | "hold"
@@ -16,7 +16,7 @@ interface LaunchChip {
   raw: string | null;
 }
 
-/** Plain-English label and colour treatment per LL2 status abbreviation. */
+/** Plain-English label and status variant per LL2 status abbreviation. */
 const CHIPS: Record<string, Omit<LaunchChip, "raw">> = {
   Go: { label: "Go for launch", variant: "go" },
   TBD: { label: "Date not fixed", variant: "pending" },

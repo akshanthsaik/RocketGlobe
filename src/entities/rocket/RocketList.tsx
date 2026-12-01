@@ -41,10 +41,6 @@ const ROCKET_LIST: EntityListConfig<Rocket> = {
       onOpen={open}
     />
   ),
-  empty: {
-    title: "No rockets match that",
-    text: "The whole database is already on this machine; this is a filter result, not a loading state.",
-  },
 };
 
 export const RocketList = () => <EntityListView config={ROCKET_LIST} />;

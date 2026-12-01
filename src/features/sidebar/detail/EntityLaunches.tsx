@@ -7,7 +7,8 @@ interface EntityLaunchesProps {
   past: Launch[];
   /** All of the entity's launches, dated or not. */
   total: number;
-  emptyText: string;
+  /** The empty-state sentence, e.g. "No launches from this pad on record." */
+  empty: string;
 }
 
 /** The upcoming and past launch runs that close every entity detail view. */
@@ -15,19 +16,13 @@ export function EntityLaunches({
   upcoming,
   past,
   total,
-  emptyText,
+  empty,
 }: EntityLaunchesProps) {
   return (
     <>
       <LaunchSection title="Upcoming launches" launches={upcoming} />
       <LaunchSection title="Past launches" launches={past} />
-      {total === 0 && (
-        <EmptyState
-          title="No launches on record"
-          text={emptyText}
-          placement="section"
-        />
-      )}
+      {total === 0 && <EmptyState title={empty} placement="section" />}
     </>
   );
 }

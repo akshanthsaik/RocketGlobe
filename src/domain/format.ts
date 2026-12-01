@@ -114,3 +114,35 @@ export function formatTimeAgo(iso: string, nowMs: number): string {
   if (days < 7) return days === 1 ? "1 day ago" : `${days} days ago`;
   return formatDateShort(iso);
 }
+
+const MINUS = "−";
+
+type CountdownUnit = [ms: number, label: string];
+const COUNTDOWN_PAIRS: [CountdownUnit, CountdownUnit][] = [
+  [
+    [DAY_MS, "d"],
+    [HOUR_MS, "h"],
+  ],
+  [
+    [HOUR_MS, "h"],
+    [MINUTE_MS, "m"],
+  ],
+  [
+    [MINUTE_MS, "m"],
+    [1000, "s"],
+  ],
+];
+
+/** "T−3d 4h", "T−3h 12m", "T−12m 30s", then "T−0" once the NET passes. */
+export function formatCountdown(netIso: string, nowMs: number): string {
+  const remaining = new Date(netIso).getTime() - nowMs;
+  if (Number.isNaN(remaining)) return "Invalid Date";
+  if (remaining <= 0) return `T${MINUS}0`;
+
+  const [[bigMs, bigLabel], [smallMs, smallLabel]] =
+    COUNTDOWN_PAIRS.find(([[ms]]) => remaining >= ms) ??
+    COUNTDOWN_PAIRS[COUNTDOWN_PAIRS.length - 1];
+  const big = Math.floor(remaining / bigMs);
+  const small = Math.floor((remaining % bigMs) / smallMs);
+  return `T${MINUS}${big}${bigLabel} ${small}${smallLabel}`;
+}

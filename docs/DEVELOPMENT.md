@@ -403,3 +403,23 @@ If only `src-tauri/` changed (no frontend or backend edits), `bun run tauri buil
 Pushing a `v*` tag runs this same pipeline on GitHub Actions (`.github/workflows/release.yml`) and publishes the resulting `.msi`/`.exe` to a GitHub Release.
 
 Target machines need no system Python (bundled `run_backend.exe`) and no database server (SQLite is a single file managed entirely by the app).
+
+### Auto-update
+
+Release builds check `https://github.com/akshanthsaik/RocketGlobe/releases/latest/download/latest.json` once at startup (`src/features/update/`). If a newer version is listed, a dialog offers "Install now" or "Later". Installing downloads the NSIS installer, calls the `stop_backend` command so the installer can replace `run_backend.exe`, then runs the installer in passive mode. The updater exits the app and the installer relaunches it. A failed check is only logged. Dev builds never check.
+
+**One-time setup.**
+
+1. Generate the signing key pair: `bun tauri signer generate -w <path outside the repo>\rocketglobe-updater.key`. This writes the private key to that path and the public key to `<path>.pub`.
+2. Paste the contents of the `.pub` file into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, replacing `REPLACE_WITH_UPDATER_PUBLIC_KEY`. It must be the key text itself, not a file path.
+3. Keep the private key and its password out of the repo, for example in a password manager. Every install trusts only updates signed with this key. If the key is lost, existing installs can never update again and their users have to reinstall manually.
+4. Add two repository secrets on GitHub (Settings → Secrets and variables → Actions): `TAURI_SIGNING_PRIVATE_KEY` (the private key's contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if the key has none).
+
+**Each release.**
+
+1. Bump `version` in `package.json` and `src-tauri/Cargo.toml`. `tauri.conf.json` reads its version from `package.json`.
+2. Commit, then push a tag `v<version>`. `.github/workflows/release.yml` checks that the tag matches `package.json`, runs `release-windows.ps1` with the signing secrets, and publishes the release with the installers and `latest.json`. The installed apps read that file through the `releases/latest/download` URL, so the release must not be a draft or a pre-release.
+
+**Local release builds** need the same two values as shell environment variables; `.env` files are not read for them. `release-windows.ps1` refuses to start without the key, or while the pubkey is still the placeholder. It writes `latest.json` next to the NSIS installer, pointing at `https://github.com/akshanthsaik/RocketGlobe/releases/download/v<version>/<installer>`.
+
+Installs of 0.3.0 and earlier have no updater, so they must be updated manually once. Every later version updates itself.

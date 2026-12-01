@@ -26,6 +26,9 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-process": "^2",
+    "@tauri-apps/plugin-updater": "^2",
     "cesium": "^1.145.0",
     "framer-motion": "^12.23.25",
     "react": "^19.1.0",

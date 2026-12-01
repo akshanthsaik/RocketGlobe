@@ -1,0 +1,163 @@
+/* Above the startup notice too: the update prompt is modal while it shows. */
+.update-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-loading);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+  background: var(--color-bg-overlay);
+  animation: fade-in var(--transition-slow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-scrim {
+    animation: none;
+  }
+}
+
+.update-dialog {
+  width: min(420px, 100%);
+  padding: var(--space-6);
+  background: var(--color-bg);
+  border: var(--rule-shell);
+  box-shadow: var(--shadow-lg);
+}
+
+.update-dialog:focus {
+  outline: none;
+}
+
+.update-title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-extrabold);
+  font-size: var(--type-title);
+  line-height: 1.12;
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-text);
+  text-wrap: balance;
+}
+
+.update-text {
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: 1.55;
+  color: var(--color-text-3);
+}
+
+.update-notes {
+  max-height: 160px;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2-5) var(--space-3);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-left: var(--edge-width) solid var(--color-neutral-800);
+  font-size: var(--type-meta);
+  line-height: 1.5;
+  color: var(--color-text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.update-progress {
+  margin-top: var(--space-5);
+}
+
+.update-progress-track {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-neutral-800);
+}
+
+.update-progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--color-text-2);
+  transition: width var(--transition-fast);
+}
+
+.update-progress-track.indeterminate .update-progress-fill {
+  position: absolute;
+  width: 30%;
+  animation: update-progress-sweep 1.2s linear infinite;
+}
+
+@keyframes update-progress-sweep {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-progress-track.indeterminate .update-progress-fill {
+    left: 0;
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+.update-progress-label {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-meta);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+
+.update-button {
+  padding: var(--space-2) var(--space-4);
+  background: transparent;
+  border: 2px solid var(--color-neutral-700);
+  border-radius: 0;
+  color: var(--color-text-2);
+  font-family: var(--font-heading);
+  font-size: var(--type-meta);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.update-button:hover:not(:disabled) {
+  border-color: var(--color-neutral-600);
+  color: var(--color-text);
+}
+
+.update-button-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-neutral-100);
+}
+
+.update-button-primary:hover:not(:disabled) {
+  background: var(--color-accent-600);
+  border-color: var(--color-accent-600);
+}
+
+.update-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (max-width: 640px) {
+  .update-scrim {
+    padding: var(--space-5);
+  }
+
+  .update-dialog {
+    padding: var(--space-5);
+  }
+}

@@ -12,6 +12,23 @@ struct BackendState {
     backend: Mutex<Option<Child>>,
 }
 
+impl BackendState {
+    fn stop(&self) {
+        let backend_child = self.backend.lock().unwrap().take();
+        if let Some(child) = backend_child {
+            backend::kill_backend(child);
+        }
+    }
+}
+
+/// Called by the update flow before `install()`. The updater exits the app right after starting
+/// the installer, and the Job Object's kill is asynchronous, so the installer could otherwise
+/// find run_backend.exe still locked. This waits until the backend tree is gone.
+#[tauri::command]
+fn stop_backend(state: tauri::State<'_, BackendState>) {
+    state.stop();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -23,6 +40,8 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(BackendState::default())
         .setup(|app| {
             if backend::env_flag("ROCKETGLOBE_DISABLE_BACKEND") {
@@ -38,13 +57,10 @@ pub fn run() {
         })
         // Opens target=_blank links in the system browser.
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![stop_backend])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                let state = window.app_handle().state::<BackendState>();
-                let backend_child = state.backend.lock().unwrap().take();
-                if let Some(child) = backend_child {
-                    backend::kill_backend(child);
-                }
+                window.app_handle().state::<BackendState>().stop();
             }
         })
         .run(tauri::generate_context!())

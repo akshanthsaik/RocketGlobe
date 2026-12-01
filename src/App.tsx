@@ -6,6 +6,7 @@ import { StartupNotice } from "./features/shell/StartupNotice";
 import { WelcomeScreen } from "./features/shell/WelcomeScreen";
 import { Sidebar } from "./features/sidebar/Sidebar";
 import { Timeline } from "./features/timeline/Timeline";
+import { UpdateDialog } from "./features/update/UpdateDialog";
 import { useAppStore } from "./store";
 import "./App.css";
 
@@ -81,6 +82,8 @@ function App() {
           <StartupNotice error={error} onRetry={fetchAllData} />
         )
       )}
+
+      <UpdateDialog />
     </div>
   );
 }

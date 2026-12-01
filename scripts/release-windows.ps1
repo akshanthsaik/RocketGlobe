@@ -54,6 +54,20 @@ Require-Command "python"
 Require-Command "bun"
 Require-Command "cargo"
 
+$releaseRepo = "akshanthsaik/RocketGlobe"
+$version = (Get-Content (Join-Path $repoRoot "package.json") -Raw | ConvertFrom-Json).version
+$tauriConfig = Get-Content (Join-Path $repoRoot "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json
+
+# Checked before the long build: without both, tauri build either fails at the
+# very end or ships an update that existing installs reject.
+Write-Step "Checking updater signing setup"
+if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+    throw "TAURI_SIGNING_PRIVATE_KEY is not set. Set it to the updater private key (its contents or its path), and set TAURI_SIGNING_PRIVATE_KEY_PASSWORD too if the key has a password. See 'Auto-update' in docs/DEVELOPMENT.md."
+}
+if ($tauriConfig.plugins.updater.pubkey -eq "REPLACE_WITH_UPDATER_PUBLIC_KEY") {
+    throw "plugins.updater.pubkey in src-tauri/tauri.conf.json is still the placeholder. Paste the public key generated with 'bun tauri signer generate'. See 'Auto-update' in docs/DEVELOPMENT.md."
+}
+
 Write-Step "Writing backend env file"
 
 $backendEnvContent = @"
@@ -132,5 +146,38 @@ Assert-LastExitCode "bun run tauri build"
 Pop-Location
 
 $bundleDir = Join-Path $repoRoot "src-tauri\target\release\bundle"
+$nsisDir = Join-Path $bundleDir "nsis"
+
+Write-Step "Writing updater manifest"
+$installers = @(Get-ChildItem -Path $nsisDir -Filter "*_${version}_*-setup.exe")
+if ($installers.Count -ne 1) {
+    throw "Expected one NSIS installer for $version in $nsisDir, found $($installers.Count)"
+}
+$installer = $installers[0]
+$signaturePath = "$($installer.FullName).sig"
+if (-not (Test-Path $signaturePath)) {
+    throw "Updater signature not found at $signaturePath (is bundle.createUpdaterArtifacts on?)"
+}
+
+$tag = "v$version"
+# The updater wants the .sig file's contents, not a path or URL to it.
+$manifest = [ordered]@{
+    version   = $version
+    notes     = ""
+    pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    platforms = [ordered]@{
+        "windows-x86_64" = [ordered]@{
+            signature = ([System.IO.File]::ReadAllText($signaturePath)).Trim()
+            url       = "https://github.com/$releaseRepo/releases/download/$tag/$($installer.Name)"
+        }
+    }
+}
+$manifestPath = Join-Path $nsisDir "latest.json"
+Write-Utf8NoBom $manifestPath ($manifest | ConvertTo-Json -Depth 5)
+
 Write-Step "Build complete"
 Write-Host "Artifacts: $bundleDir" -ForegroundColor Green
+Write-Host ""
+Write-Host "Create GitHub release tag $tag and upload:" -ForegroundColor Green
+Write-Host "  $($installer.FullName)"
+Write-Host "  $manifestPath"

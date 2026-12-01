@@ -29,8 +29,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      # latest.json links the installer under this tag, so a mismatch would
+      # publish an update feed pointing at a release that does not exist.
+      - name: Check tag matches version
+        shell: powershell
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("${{ github.ref_name }}" -ne "v$version") {
+            throw "Tag ${{ github.ref_name }} does not match package.json version v$version"
+          }
+
       - name: Build release
         shell: powershell
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: ./scripts/release-windows.ps1
 
       - name: Create GitHub Release
@@ -38,7 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = Get-ChildItem -Path "src-tauri/target/release/bundle" -Recurse -Include *.exe,*.msi -ErrorAction Stop
+          $files = Get-ChildItem -Path "src-tauri/target/release/bundle" -Recurse -Include *.exe,*.msi,latest.json -ErrorAction Stop
           if ($files.Count -eq 0) {
             throw "No installer artifacts found under src-tauri/target/release/bundle"
           }

@@ -24,9 +24,17 @@ jobs:
       - name: Format check
         run: bun run format:check
 
-      # Skip actual build for now (requires Rust + Tauri setup)
-      # - name: Build
-      #   run: bun run build
+      - name: Lint
+        run: bun run lint
+
+      - name: Test
+        run: bun run test
+
+      # The web build only; the Tauri bundle needs Rust and the backend exe.
+      # It also re-runs patch-cesium-eval.mjs, which fails if a Cesium update
+      # changes the code the release CSP depends on.
+      - name: Build
+        run: bun run build
 
   backend:
     runs-on: ubuntu-latest
@@ -40,7 +48,7 @@ jobs:
           python-version: "3.12"
 
       - name: Cache pip dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('backend/requirements.txt') }}

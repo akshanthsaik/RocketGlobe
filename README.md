@@ -23,7 +23,7 @@ Grab the latest installer from the [Releases page](../../releases/latest). Windo
 ## Screenshots
 
 ![Globe view, Launches mode](docs/screenshots/globe-launches.png)
-Globe view: pads plotted by launch activity, filters and upcoming/decided/previous counts in the sidebar.
+Globe view: pads plotted by launch activity, the countdown to the next launch, and upcoming/decided/previous counts in the sidebar.
 
 ![Launch detail with pad inset](docs/screenshots/launch-detail.png)
 Launch detail, with a pad-focus inset for the launch site.
@@ -32,7 +32,7 @@ Launch detail, with a pad-focus inset for the launch site.
 Timeline: scrub or auto-play through launch history.
 
 ![Agencies view, choropleth by launches](docs/screenshots/agencies.png)
-Agencies view: globe colored by launches per country, list sorted by launch count.
+Agencies view: countries shaded by how many agencies are headquartered there, list sorted by launch count.
 
 ## Building from source
 

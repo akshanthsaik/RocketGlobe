@@ -48,6 +48,14 @@ describe("getNextLaunch", () => {
     expect(getNextLaunch(launches, NOW)?.id).toBe(3);
   });
 
+  it("ignores a stale in-flight launch in favour of the real next one", () => {
+    const launches = [
+      launch(1, "Go", at(5 * MINUTE)),
+      launch(2, "In Flight", at(-7 * 60 * MINUTE)),
+    ];
+    expect(getNextLaunch(launches, NOW)?.id).toBe(1);
+  });
+
   it("keeps a launch sitting at T-0 for up to an hour", () => {
     expect(getNextLaunch([launch(1, "Go", at(-59 * MINUTE))], NOW)?.id).toBe(1);
     expect(getNextLaunch([launch(1, "Go", at(-61 * MINUTE))], NOW)).toBeNull();

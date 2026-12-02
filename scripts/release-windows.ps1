@@ -140,8 +140,11 @@ if (-not $SkipTypeCheck) {
 Write-Step "Building backend executable"
 & (Join-Path $backendRoot "tools\build_backend_exe.ps1") -Force
 
+# Signed updater artifacts only here, so a local `tauri build` works without
+# the private key. NSIS only: one installer type means one update path, and an
+# MSI install updated by the NSIS installer would leave two copies behind.
 Write-Step "Building Tauri bundle"
-bun run tauri build
+bun run tauri build --config src-tauri/tauri.release.conf.json
 Assert-LastExitCode "bun run tauri build"
 Pop-Location
 

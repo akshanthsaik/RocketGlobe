@@ -25,7 +25,7 @@ import {
 const PER_KIND_LIMIT = 5;
 const UPCOMING_LIMIT = 5;
 
-export type EntityCollections = {
+type EntityCollections = {
   [K in EntityKind]: readonly EntityByKind[K][];
 };
 
@@ -54,7 +54,7 @@ export type PaletteItem = PaletteRow &
     | { type: "entity"; kind: EntityKind; id: number }
   );
 
-export interface PaletteGroup {
+interface PaletteGroup {
   key: string;
   heading: string;
   items: PaletteItem[];

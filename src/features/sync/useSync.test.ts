@@ -107,6 +107,15 @@ describe("useSync", () => {
     expect(result.current.feedback).toBeNull();
   });
 
+  it("shows no banner at all for a quiet sync that fails to start", async () => {
+    vi.mocked(startSync).mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => useSync());
+
+    await act(() => result.current.sync({ quiet: true }));
+    expect(result.current.isSyncing).toBe(false);
+    expect(result.current.feedback).toBeNull();
+  });
+
   it("waits for a slow status response before polling again", async () => {
     vi.mocked(startSync).mockResolvedValue(reply(202, { run_id: "run-7" }));
     let answer: (response: Response) => void = () => {};

@@ -11,7 +11,7 @@ export interface SearchDocument {
   rank?: number;
 }
 
-export interface SearchHit {
+interface SearchHit {
   doc: SearchDocument;
   score: number;
 }

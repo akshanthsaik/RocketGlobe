@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { shouldAutoSync, type AutoSyncInput } from "./autoSync";
+import { AUTO_RETRY_MS, shouldAutoSync, type AutoSyncInput } from "./autoSync";
 
 const idle: AutoSyncInput = {
   lastSyncedAt: "2026-12-02T01:00:00Z",
+  lastAttemptMs: null,
   isSyncing: false,
   isCoolingDown: false,
   isDev: false,
@@ -23,5 +24,13 @@ describe("shouldAutoSync", () => {
     expect(shouldAutoSync({ ...idle, isDev: true })).toBe(false);
     expect(shouldAutoSync({ ...idle, isSyncing: true })).toBe(false);
     expect(shouldAutoSync({ ...idle, isCoolingDown: true })).toBe(false);
+  });
+
+  it("retries a failed automatic attempt at most once an hour", () => {
+    const justTried = { ...idle, lastAttemptMs: idle.nowMs - 60_000 };
+    expect(shouldAutoSync(justTried)).toBe(false);
+    expect(
+      shouldAutoSync({ ...idle, lastAttemptMs: idle.nowMs - AUTO_RETRY_MS }),
+    ).toBe(true);
   });
 });

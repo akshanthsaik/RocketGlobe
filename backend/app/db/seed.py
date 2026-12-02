@@ -1,7 +1,10 @@
+import logging
 import shutil
 from pathlib import Path
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 # cwd-relative, not __file__: in the frozen exe __file__ points into PyInstaller's temp extraction dir.
 _SEED_DB_PATH = Path("seed_data/rocketglobe_seed.db")
@@ -20,4 +23,4 @@ def seed_if_missing() -> None:
         return
     db_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(_SEED_DB_PATH, db_path)
-    print(f"Seeded {db_path} from offline snapshot {_SEED_DB_PATH}")
+    logger.info("Seeded %s from offline snapshot %s", db_path, _SEED_DB_PATH)

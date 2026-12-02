@@ -3,6 +3,9 @@ import { isDecidedLaunch, isUpcomingLaunch } from "./stages";
 
 // LL2 can lag in flipping a launch to "In Flight", so one at T-0 stays "next" this long.
 const LIFTOFF_GRACE_MS = 60 * 60 * 1000;
+// LL2 resolves "In Flight" to a result within hours; one older than this is
+// stale data (an old snapshot, say) and must not pin the countdown.
+const IN_FLIGHT_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 const IN_FLIGHT = "In Flight";
 const CONFIRMED_STATUSES: readonly string[] = ["Go", IN_FLIGHT];
@@ -26,6 +29,7 @@ export function getNextLaunch(
     if (Number.isNaN(net)) continue;
 
     if (launch.status_abbrev === IN_FLIGHT) {
+      if (net < nowMs - IN_FLIGHT_MAX_AGE_MS) continue;
       if (!inFlight || net > netMs(inFlight)) inFlight = launch;
       continue;
     }

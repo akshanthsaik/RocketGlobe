@@ -24,8 +24,7 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
-    "targets": "all",
+    "targets": ["nsis"],
     "resources": {
       "resources/backend/run_backend.exe": "resources/backend/run_backend.exe",
       "../backend/seed_data/rocketglobe_seed.db": "resources/backend/seed_data/rocketglobe_seed.db"

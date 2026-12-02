@@ -1,5 +1,10 @@
 import { useMemo } from "react";
-import { formatCountdown, formatDate } from "../../../domain/format";
+import {
+  formatCountdown,
+  formatDateParts,
+  formatDateShort,
+} from "../../../domain/format";
+import { isDateFixed } from "../../../domain/launches/chip";
 import { splitLaunchName } from "../../../domain/launches/name";
 import { getNextLaunch, isTimeConfirmed } from "../../../domain/launches/next";
 import { useNow } from "../../../hooks/useNow";
@@ -27,6 +32,12 @@ export function NextLaunch() {
   const confirmed = isTimeConfirmed(launch);
   const inFlight = launch.status_abbrev === "In Flight";
   const label = inFlight ? "In flight" : "Next launch";
+  // TBD/TBC: LL2 has fixed only the month, so the day would be invented.
+  const parts = formatDateParts(launch.net);
+  const net =
+    isDateFixed(launch) || !parts
+      ? formatDateShort(launch.net)
+      : `${parts.month} ${parts.year}`;
 
   // Selecting the launch is what flies the camera to its pad.
   const open = () => {
@@ -46,7 +57,7 @@ export function NextLaunch() {
           {formatCountdown(launch.net, nowMs)}
         </span>
       ) : (
-        <span className="next-launch-net">NET {formatDate(launch.net)}</span>
+        <span className="next-launch-net">NET {net}</span>
       )}
       <span className="next-launch-name">
         {vehicle ? `${vehicle} · ${mission}` : mission}

@@ -51,7 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = Get-ChildItem -Path "src-tauri/target/release/bundle" -Recurse -Include *.exe,*.msi,latest.json -ErrorAction Stop
+          $files = Get-ChildItem -Path "src-tauri/target/release/bundle" -Recurse -Include *.exe,latest.json -ErrorAction Stop
           if ($files.Count -eq 0) {
             throw "No installer artifacts found under src-tauri/target/release/bundle"
           }

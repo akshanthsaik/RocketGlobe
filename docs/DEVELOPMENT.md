@@ -398,11 +398,11 @@ What `scripts/release-windows.ps1` does:
 
 Output artifacts are placed under:
 
-- `src-tauri/target/release/bundle` (both `.msi` and NSIS `-setup.exe`)
+- `src-tauri/target/release/bundle/nsis` (the NSIS `-setup.exe`, plus its `.sig` and `latest.json` on a signed release build). Only NSIS is built: one installer type keeps one update path.
 
 If only `src-tauri/` changed (no frontend or backend edits), `bun run tauri build` alone is enough: it re-runs `beforeBuildCommand` (`bun run build`) and re-bundles, but skips the backend venv/exe rebuild steps above.
 
-Pushing a `v*` tag runs this same pipeline on GitHub Actions (`.github/workflows/release.yml`) and publishes the resulting `.msi`/`.exe` to a GitHub Release.
+Pushing a `v*` tag runs this same pipeline on GitHub Actions (`.github/workflows/release.yml`) and publishes the installer and `latest.json` to a GitHub Release. Updater signing is switched on by `src-tauri/tauri.release.conf.json`, which only the release script passes, so a plain `bun run tauri build` works without the key.
 
 Target machines need no system Python (bundled `run_backend.exe`) and no database server (SQLite is a single file managed entirely by the app).
 

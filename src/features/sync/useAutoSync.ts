@@ -17,6 +17,7 @@ export function useAutoSync(controller: SyncController): void {
   // Read through a ref so a run ending or a cooldown expiring is not itself a
   // trigger: a failed run would otherwise retry straight away.
   const latest = useRef(controller);
+  const lastAttemptMs = useRef<number | null>(null);
   useEffect(() => {
     latest.current = controller;
   });
@@ -35,13 +36,17 @@ export function useAutoSync(controller: SyncController): void {
   useEffect(() => {
     if (!updateSettled) return;
     const { sync, isSyncing, isCoolingDown } = latest.current;
+    const nowMs = Date.now();
     const due = shouldAutoSync({
       lastSyncedAt,
+      lastAttemptMs: lastAttemptMs.current,
       isSyncing,
       isCoolingDown,
       isDev: import.meta.env.DEV,
-      nowMs: Date.now(),
+      nowMs,
     });
-    if (due) void sync({ quiet: true });
+    if (!due) return;
+    lastAttemptMs.current = nowMs;
+    void sync({ quiet: true });
   }, [updateSettled, lastSyncedAt, tickMs]);
 }

@@ -1,4 +1,4 @@
-export interface GraticuleLine {
+interface GraticuleLine {
   kind: "meridian" | "parallel";
   /** The longitude of a meridian or the latitude of a parallel. */
   degrees: number;

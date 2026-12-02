@@ -32,6 +32,9 @@ export function PaletteLauncher() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isPaletteHotkey(event)) return;
+      // Another modal (the update prompt) owns the keyboard; opening under it
+      // would put an invisible palette in charge of focus and Escape.
+      if (document.querySelector('[aria-modal="true"]:not(.palette)')) return;
       event.preventDefault();
       setIsOpen((open) => !open);
     };

@@ -24,9 +24,15 @@ impl BackendState {
 /// Called by the update flow before `install()`. The updater exits the app right after starting
 /// the installer, and the Job Object's kill is asynchronous, so the installer could otherwise
 /// find run_backend.exe still locked. This waits until the backend tree is gone.
+/// Async, with the kill and wait on a blocking thread: a sync command runs on the main thread
+/// and would freeze the window, progress included, until the backend tree exits.
 #[tauri::command]
-fn stop_backend(state: tauri::State<'_, BackendState>) {
-    state.stop();
+async fn stop_backend(app: tauri::AppHandle) {
+    let stopped =
+        tauri::async_runtime::spawn_blocking(move || app.state::<BackendState>().stop()).await;
+    if let Err(error) = stopped {
+        eprintln!("stop_backend: {error}");
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -3,14 +3,11 @@
   width: calc(100% - 2 * var(--gutter));
   margin: var(--space-4) var(--gutter) var(--space-6);
   padding: var(--space-2) var(--space-5);
-  background: transparent;
   border: 2px solid var(--color-neutral-800);
-  border-radius: 0;
   color: var(--color-text-3);
   font-family: var(--font-heading);
   font-size: var(--type-body);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),

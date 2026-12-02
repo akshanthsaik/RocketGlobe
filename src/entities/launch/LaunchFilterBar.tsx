@@ -1,11 +1,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import {
-  EMPTY_LAUNCH_FILTERS,
   LAUNCH_FILTERS,
   countActiveFilters,
-  getActiveLaunches,
   isFilterVisible,
 } from "../../domain/launches/filters";
+import { launchesInStage } from "../../domain/launches/stages";
 import { useAppStore } from "../../store";
 import { Icon } from "../../ui/Icon";
 import { SelectField } from "../../ui/SelectField";
@@ -33,17 +32,8 @@ export function LaunchFilterBar({ onClear }: LaunchFilterBarProps) {
 
   // The stage's launches before any filter: what each option list is drawn from.
   const stageLaunches = useMemo(
-    () =>
-      getActiveLaunches({
-        launches,
-        padById,
-        stage,
-        searchQuery: "",
-        filters: EMPTY_LAUNCH_FILTERS,
-        timelineEnabled: false,
-        timelineDate: null,
-      }),
-    [launches, padById, stage],
+    () => launchesInStage(launches, stage),
+    [launches, stage],
   );
 
   const visible = useMemo(

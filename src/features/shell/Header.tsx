@@ -8,10 +8,7 @@ import { SyncStrip } from "../sync/SyncStrip";
 import { useSyncContext } from "../sync/syncContext";
 import "./Header.css";
 
-const MODES = ENTITY_ORDER.map((kind) => {
-  const { mode, navLabel } = moduleFor(kind);
-  return { mode, label: navLabel };
-});
+const MODES = ENTITY_ORDER.map((kind) => moduleFor(kind));
 
 export function Header() {
   const globeMode = useAppStore((s) => s.globeMode);
@@ -56,7 +53,7 @@ export function Header() {
         </div>
 
         <nav className="header-nav" aria-label="View mode">
-          {MODES.map(({ mode, label }) => (
+          {MODES.map(({ mode, navLabel }) => (
             <button
               key={mode}
               className={`nav-btn ${globeMode === mode ? "active" : ""}`}
@@ -64,7 +61,7 @@ export function Header() {
               onClick={() => setGlobeMode(mode)}
               aria-pressed={globeMode === mode}
             >
-              {label}
+              {navLabel}
             </button>
           ))}
         </nav>

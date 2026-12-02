@@ -15,7 +15,27 @@
   background: var(--color-bg);
 }
 
-.view-title {
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1) var(--space-2-5);
+  border: 2px solid var(--color-neutral-800);
+  color: var(--color-text-3);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.back-btn:hover {
+  background: var(--color-surface);
+  border-color: var(--color-neutral-700);
+  color: var(--color-text);
+}
+
+.view-title,
+.view-section-title {
   margin: 0;
   font: var(--font-label);
   letter-spacing: normal;
@@ -133,7 +153,8 @@
   border-top: var(--rule-section);
 }
 
-.view-stat-value {
+/* A display numeral: the stat row's figures and a launch's NET date. */
+.view-numeral {
   font-family: var(--font-heading);
   font-weight: var(--weight-extrabold);
   font-size: var(--type-display);
@@ -162,13 +183,6 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--gutter) var(--space-2-5);
   border-bottom: var(--rule-row);
-}
-
-.view-section-title {
-  margin: 0;
-  font: var(--font-label);
-  letter-spacing: normal;
-  color: var(--color-text-muted);
 }
 
 .view-section-count {

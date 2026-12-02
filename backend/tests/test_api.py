@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 
 from app.core.config import settings
-from app.models import Launch, Pad, SyncRun, SyncState
+from app.models import Launch, SyncRun, SyncState
 
 T0 = datetime(2025, 1, 1, tzinfo=timezone.utc)
 
@@ -21,17 +21,10 @@ def test_launches_page_newest_first_with_a_stable_tiebreak(api, app_db):
     assert first[0]["status_abbrev"] == "Success"
 
 
-def test_detail_routes_return_404_for_unknown_ids(api):
-    response = api.get("/api/pads/999")
+def test_unknown_routes_return_the_error_envelope(api):
+    response = api.get("/no/such/route")
     assert response.status_code == 404
-    assert response.json()["message"] == "Pad not found"
-    assert api.get("/no/such/route").json()["message"] == "Endpoint not found"
-
-
-def test_health_reports_counts(api, app_db):
-    app_db.add(Pad(ll2_id=1, name="Pad", latitude=0, longitude=0))
-    app_db.commit()
-    assert api.get("/health").json()["data"]["pads"] == 1
+    assert response.json()["message"] == "Endpoint not found"
 
 
 def test_sync_is_accepted_then_conflicts_while_running(api):
@@ -45,8 +38,7 @@ def test_sync_is_accepted_then_conflicts_while_running(api):
     assert conflict.json()["run_id"] == accepted.json()["run_id"]
 
     status = api.get(f"/admin/sync-status?lightweight=true&run_id={accepted.json()['run_id']}").json()
-    assert status["is_sync_running"] is True and status["data_counts"] is None
-    assert status["last_synced_at"] is None
+    assert status["is_sync_running"] is True and status["last_synced_at"] is None
 
 
 @pytest.mark.parametrize("outcome, reported", [("success", True), ("partial", True), ("failed", False)])

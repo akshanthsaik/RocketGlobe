@@ -42,49 +42,56 @@ interface OptionContext extends MatchContext {
   rockets: Rocket[];
 }
 
-interface TypedFilterDef<K extends LaunchFilterKey> {
+// Members use method syntax, which TS checks bivariantly, so a filter typed for
+// one key still fits the registry's uniform LaunchFilterDef.
+interface FilterDef<K extends LaunchFilterKey> {
   key: K;
   label: string;
   /** The empty option's label, e.g. "Any agency". */
   anyLabel: string;
   /** Stages the control is offered in. Omitted means every stage. */
   stages?: readonly LaunchStage[];
-  matches: (
+  matches(
     launch: Launch,
     value: NonNullable<LaunchFilters[K]>,
     context: MatchContext,
-  ) => boolean;
+  ): boolean;
   /** Built from the launches actually present, so no option matches nothing. */
-  options: (launches: Launch[], context: OptionContext) => FilterOption[];
+  options(launches: Launch[], context: OptionContext): FilterOption[];
   /** A `<select>` value back to the filter's own type. */
-  parse: (raw: string) => LaunchFilters[K];
+  parse(raw: string): LaunchFilters[K];
 }
 
-type FilterValue = string | number;
+type LaunchFilterDef = FilterDef<LaunchFilterKey>;
 
-interface LaunchFilterDef {
-  key: LaunchFilterKey;
-  label: string;
-  anyLabel: string;
-  stages?: readonly LaunchStage[];
-  matches: (
-    launch: Launch,
-    value: FilterValue,
-    context: MatchContext,
-  ) => boolean;
-  options: (launches: Launch[], context: OptionContext) => FilterOption[];
-  parse: (raw: string) => FilterValue | null;
-}
-
-/** Typed authoring, uniform storage: the one place a filter's value type is erased. */
-function defineFilter<K extends LaunchFilterKey>(
-  def: TypedFilterDef<K>,
-): LaunchFilterDef {
-  return def as unknown as LaunchFilterDef;
-}
+/** Typed authoring: infers `K` from `key` so `matches` and `parse` are typed. */
+const defineFilter = <K extends LaunchFilterKey>(
+  def: FilterDef<K>,
+): LaunchFilterDef => def;
 
 const parseString = (raw: string) => raw || null;
 const parseId = (raw: string) => (raw ? Number(raw) : null);
+
+/** How many launches carry each value; missing and empty values are skipped. */
+export function countLaunchesBy<V>(
+  launches: Launch[],
+  valueOf: (launch: Launch) => V | null | undefined,
+): Map<V, number> {
+  const counts = new Map<V, number>();
+  for (const launch of launches) {
+    const value = valueOf(launch);
+    if (value != null && value !== "") {
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/** Distinct non-empty values, sorted. */
+const distinctValues = (
+  launches: Launch[],
+  valueOf: (launch: Launch) => string | null | undefined,
+) => [...countLaunchesBy(launches, valueOf).keys()].sort();
 
 /** Records of one kind ranked by how many launches reference them. */
 function rankByLaunchCount<T extends { id: number; name: string }>(
@@ -93,12 +100,7 @@ function rankByLaunchCount<T extends { id: number; name: string }>(
   records: T[],
   label: (record: T) => string,
 ): FilterOption[] {
-  const counts = new Map<number, number>();
-  for (const launch of launches) {
-    const id = launch[key];
-    if (id != null) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-
+  const counts = countLaunchesBy(launches, (launch) => launch[key]);
   return records
     .filter((record) => counts.has(record.id))
     .map((record) => ({ record, count: counts.get(record.id) ?? 0 }))
@@ -124,16 +126,10 @@ export const LAUNCH_FILTERS: readonly LaunchFilterDef[] = [
     matches: (launch, value, { padById }) =>
       launch.pad_id != null &&
       padById.get(launch.pad_id)?.country_code === value,
-    options: (launches, { padById }) => {
-      const codes = new Set<string>();
-      for (const launch of launches) {
-        const pad = launch.pad_id ? padById.get(launch.pad_id) : undefined;
-        if (pad?.country_code) codes.add(pad.country_code);
-      }
-      return Array.from(codes)
-        .sort()
-        .map((code) => ({ value: code, label: getCountryLabel(code) }));
-    },
+    options: (launches, { padById }) =>
+      distinctValues(launches, (launch) =>
+        launch.pad_id ? padById.get(launch.pad_id)?.country_code : null,
+      ).map((code) => ({ value: code, label: getCountryLabel(code) })),
     parse: parseString,
   }),
   defineFilter({
@@ -169,19 +165,13 @@ export const LAUNCH_FILTERS: readonly LaunchFilterDef[] = [
     label: "Orbit",
     anyLabel: "Any orbit",
     matches: (launch, value) => launch.orbit === value,
-    options: (launches) => {
-      const counts = new Map<string, number>();
-      for (const launch of launches) {
-        if (launch.orbit)
-          counts.set(launch.orbit, (counts.get(launch.orbit) ?? 0) + 1);
-      }
-      return Array.from(counts.entries())
+    options: (launches) =>
+      [...countLaunchesBy(launches, (launch) => launch.orbit)]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .map(([orbit, count]) => ({
           value: orbit,
           label: `${orbit} (${count})`,
-        }));
-    },
+        })),
     parse: parseString,
   }),
   defineFilter({
@@ -190,15 +180,11 @@ export const LAUNCH_FILTERS: readonly LaunchFilterDef[] = [
     anyLabel: "Any outcome",
     stages: ["previous"],
     matches: (launch, value) => launch.status === value,
-    options: (launches) => {
-      const seen = new Set<string>();
-      for (const launch of launches) {
-        if (launch.status) seen.add(launch.status);
-      }
-      return Array.from(seen)
-        .sort()
-        .map((status) => ({ value: status, label: status }));
-    },
+    options: (launches) =>
+      distinctValues(launches, (launch) => launch.status).map((status) => ({
+        value: status,
+        label: status,
+      })),
     parse: parseString,
   }),
   defineFilter({
@@ -209,18 +195,12 @@ export const LAUNCH_FILTERS: readonly LaunchFilterDef[] = [
     matches: (launch, value) => matchesScheduleWindow(launch, value),
     // Cumulative buckets, so counts overlap by design; empty ones are dropped.
     options: (launches) =>
-      SCHEDULE_WINDOWS.map((window) => ({
-        value: window.value,
-        label: window.label,
-        count: launches.filter((launch) =>
-          matchesScheduleWindow(launch, window.value),
-        ).length,
-      }))
-        .filter((option) => option.count > 0)
-        .map(({ value, label, count }) => ({
-          value,
-          label: `${label} (${count})`,
-        })),
+      SCHEDULE_WINDOWS.flatMap(({ value, label }) => {
+        const count = launches.filter((launch) =>
+          matchesScheduleWindow(launch, value),
+        ).length;
+        return count > 0 ? [{ value, label: `${label} (${count})` }] : [];
+      }),
     parse: (raw) => (raw as ScheduleWindow) || null,
   }),
 ];

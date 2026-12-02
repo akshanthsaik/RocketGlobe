@@ -10,7 +10,7 @@ import type { AgencyPosition } from "../markerData";
 import { recoverCamera } from "../camera/cameraSafety";
 
 /** Above the country fill and borders, or the opaque fill clips each marker. */
-export const MARKER_HEIGHT_METRES = 5_000;
+const MARKER_HEIGHT_METRES = 5_000;
 
 /** Agency labels appear only at regional range; at the overview ~350 overlap. */
 const AGENCY_LABEL_MAX_DISTANCE_METRES = 3_000_000;
@@ -145,7 +145,7 @@ function removeUnwanted(
     .forEach((entity) => dataSource.entities.remove(entity));
 }
 
-const markerPosition = (latitude: number, longitude: number) =>
+export const markerPosition = (latitude: number, longitude: number) =>
   new Cesium.ConstantPositionProperty(
     Cesium.Cartesian3.fromDegrees(longitude, latitude, MARKER_HEIGHT_METRES),
   );
@@ -203,11 +203,14 @@ export function syncAgencies(
       dataSource.entities.add({ id: entityId });
     entity.name = agency.name;
     entity.position = markerPosition(agency.latitude, agency.longitude);
+    entity.properties = new Cesium.PropertyBag({
+      type: "agency",
+      agencyId: agency.id,
+      agencyName: agency.name,
+    });
     applyMarkerStyle(
       entity,
-      entityId === hoveredEntityId
-        ? hoveredMarkerStyle(AGENCY_MARKER_STYLE)
-        : AGENCY_MARKER_STYLE,
+      markerStyleForEntity(entity, entityId === hoveredEntityId),
     );
     entity.label = new Cesium.LabelGraphics({
       text: agency.abbrev || agency.name,
@@ -219,17 +222,11 @@ export function syncAgencies(
       style: Cesium.LabelStyle.FILL_AND_OUTLINE,
       verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
       pixelOffset: new Cesium.Cartesian2(0, -18),
-      scale: 1,
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
       distanceDisplayCondition: new Cesium.DistanceDisplayCondition(
         0,
         AGENCY_LABEL_MAX_DISTANCE_METRES,
       ),
-    });
-    entity.properties = new Cesium.PropertyBag({
-      type: "agency",
-      agencyId: agency.id,
-      agencyName: agency.name,
     });
   }
 

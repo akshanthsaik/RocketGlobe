@@ -1,7 +1,4 @@
-/* Shared animations only. Anything used by exactly one component lives in
-   that component's stylesheet. */
-
-/* Mobile sidebar backdrop. */
+/* Shared animations only; one-component animations live with the component. */
 @keyframes fade-in {
   from {
     opacity: 0;

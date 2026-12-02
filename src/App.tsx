@@ -17,8 +17,7 @@ function hasSeenWelcome(): boolean {
   try {
     return localStorage.getItem(WELCOME_SEEN_KEY) === "1";
   } catch {
-    // Storage can be unavailable (locked-down profile, private mode) - fail
-    // toward showing the app, not toward repeating the welcome screen.
+    // Storage can be unavailable; fail toward showing the app, not the welcome screen.
     return true;
   }
 }
@@ -47,9 +46,7 @@ function App() {
     fetchAllData();
   }, [fetchAllData]);
 
-  // Only the very first load has nothing to show. A later refresh keeps the
-  // data already on screen and reports itself in the header instead, so a
-  // manual Refresh never blanks the app.
+  // Only the first load has nothing to show; a later refresh keeps the data on screen.
   const isColdStart = isLoading && lastRefresh === null;
 
   return (
@@ -60,9 +57,7 @@ function App() {
         <div className={`main-container${isColdStart ? "" : " content-ready"}`}>
           <Sidebar />
 
-          {/* The globe and the timeline share a column: the timeline takes
-            height from the globe rather than floating over the part of it
-            you are scrubbing. */}
+          {/* The timeline takes height from the globe rather than covering it. */}
           <div className="globe-column">
             <Globe />
             <AnimatePresence>
@@ -71,15 +66,10 @@ function App() {
           </div>
         </div>
 
-        {/* A first run shows the welcome screen instead of the startup notice —
-          data loads silently behind it either way, so by the time "Get
-          started" is clicked there is usually nothing left to wait for. */}
+        {/* A first run shows the welcome screen instead; data loads behind it. */}
         {showWelcome ? (
           <WelcomeScreen onDismiss={dismissWelcome} />
         ) : (
-          /* The shell renders immediately either way — a desktop app reading a
-           local database starts cold, not slow, so a full-screen takeover
-           overstates the wait. Both notices sit over the chrome instead. */
           (isColdStart || error) && (
             <StartupNotice error={error} onRetry={fetchAllData} />
           )

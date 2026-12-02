@@ -29,13 +29,13 @@ export function Sidebar() {
     <>
       {isMobile && (
         <div
-          className="sidebar-backdrop visible"
+          className="sidebar-backdrop"
           onClick={toggleSidebar}
           aria-hidden="true"
         />
       )}
       <aside
-        className="sidebar open"
+        className="sidebar"
         style={isMobile || !width ? undefined : { width }}
         aria-label="Sidebar"
       >

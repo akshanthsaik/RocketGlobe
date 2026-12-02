@@ -1,8 +1,5 @@
-/* A step darker than the chrome, so the canvas reads as a well the app looks
-   into. The canvas is transparent, so this gradient is the space behind the
-   globe: lighter at the centre, falling off towards the frame. The grain on top
-   dithers the gradient, which otherwise bands on 8-bit displays at these dark
-   values; the opaque globe covers it, so it only shows in space. */
+/* Seen through the transparent canvas as space. The grain dithers the
+   gradient, which otherwise bands on 8-bit displays at these dark values. */
 .globe-container {
   position: relative;
   width: 100%;
@@ -18,8 +15,8 @@
   overflow: hidden;
 }
 
-/* Cesium sizes its own container; these force it to fill the
-   pane, which is what lets the sidebar resize freely. */
+/* Cesium sizes its own container; forcing it to fill the pane is what lets the
+   sidebar resize freely. */
 .globe-container .cesium-viewer {
   position: absolute;
   inset: 0;
@@ -37,29 +34,25 @@
   transform: translateZ(0);
 }
 
-/* Set by the globe's hover handler while the pointer is over a pad or agency
-   marker. A class, not an inline style, so the drag cursor below can take
-   precedence at equal specificity. */
+/* Set by the hover handler over a marker. A class, not an inline style, so the
+   drag cursor below wins by source order. */
 .globe-container .cesium-viewer canvas.globe-hover-target {
   cursor: pointer;
 }
 
-/* Must stay last: same specificity as the hover rule above, so source order is
-   what makes dragging a marker read as a drag rather than a click target. */
 .globe-container .cesium-viewer canvas:active {
   cursor: grabbing;
 }
 
-/* Cesium's credit bar. The only data shown is Natural Earth, which is public
-   domain and carries no attribution requirement. */
+/* Cesium's credit bar. Natural Earth is public domain and needs no credit. */
 .globe-container .cesium-viewer-bottom,
 .globe-container .cesium-credit-logoContainer,
 .globe-container .cesium-credit-textContainer {
   display: none !important;
 }
 
-/* Transparent to clicks so the globe stays draggable; each
-   overlay re-enables pointer events for itself. */
+/* Transparent to clicks so the globe stays draggable; each overlay
+   re-enables pointer events for itself. */
 .globe-overlays {
   position: absolute;
   inset: 0;
@@ -67,8 +60,7 @@
   pointer-events: none;
 }
 
-/* The next launch over the mode total, both unboxed. The right inset keeps
-   clear of the GlobeControls column so the two corners never meet. */
+/* The right inset keeps clear of the GlobeControls column. */
 .globe-corner-top-left {
   position: absolute;
   top: var(--overlay-gutter);
@@ -81,8 +73,8 @@
   gap: var(--space-4);
 }
 
-/* The pad card or inset, when shown, stacked on the data credit. The credit
-   has no box, so it needs real space below the inset's frame, not a 2px seam. */
+/* The pad card stacked on the data credit, which has no box and so needs real
+   space below the card's frame, not a 2px seam. */
 .globe-corner-bottom-right {
   position: absolute;
   right: var(--overlay-gutter);
@@ -97,19 +89,11 @@
 @media (max-width: 767px) {
   /* The controls are icons alone at this width, so less room is held. */
   .globe-corner-top-left {
-    top: var(--space-3);
-    left: var(--space-3);
-    right: calc(var(--space-3) + 56px);
-  }
-
-  .globe-corner-bottom-right {
-    right: var(--space-3);
-    bottom: var(--space-3);
+    right: calc(var(--overlay-gutter) + 56px);
   }
 }
 
-/* Covers the pane only, not the app — the rest of the UI is
-   usable while the 3D viewer starts. */
+/* Covers the pane only: the rest of the UI is usable while the viewer starts. */
 .globe-loading-overlay {
   position: absolute;
   inset: 0;

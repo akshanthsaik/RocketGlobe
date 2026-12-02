@@ -1,12 +1,7 @@
 import { getJson } from "./http";
 import type { Agency, Launch, Pad, Rocket } from "./types";
 
-export interface PageParams {
-  skip: number;
-  limit: number;
-}
-
-function getPage<T>(collection: string, { skip, limit }: PageParams) {
+function getPage<T>(collection: string, skip: number, limit: number) {
   const query = new URLSearchParams({
     skip: String(skip),
     limit: String(limit),
@@ -15,8 +10,11 @@ function getPage<T>(collection: string, { skip, limit }: PageParams) {
 }
 
 export const api = {
-  getLaunches: (page: PageParams) => getPage<Launch>("launches", page),
-  getPads: (page: PageParams) => getPage<Pad>("pads", page),
-  getAgencies: (page: PageParams) => getPage<Agency>("agencies", page),
-  getRockets: (page: PageParams) => getPage<Rocket>("rockets", page),
+  getLaunches: (skip: number, limit: number) =>
+    getPage<Launch>("launches", skip, limit),
+  getPads: (skip: number, limit: number) => getPage<Pad>("pads", skip, limit),
+  getAgencies: (skip: number, limit: number) =>
+    getPage<Agency>("agencies", skip, limit),
+  getRockets: (skip: number, limit: number) =>
+    getPage<Rocket>("rockets", skip, limit),
 };

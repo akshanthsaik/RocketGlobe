@@ -33,8 +33,6 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 2px;
-  margin: 0;
-  padding: 0;
   list-style: none;
 }
 
@@ -46,21 +44,21 @@
   color: var(--color-text-muted);
 }
 
-.sync-stage-name {
+.sync-stage-name,
+.sync-stage-detail {
   font-size: var(--type-label);
-  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.sync-stage-name {
+  font-weight: var(--weight-semibold);
+}
+
 .sync-stage-detail {
-  font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Finished work is legible but recedes. */
@@ -81,8 +79,9 @@
   opacity: 1;
 }
 
-/* Skipped is a non-event — the resource was already current. */
-.sync-stage-skipped {
+/* Skipped is a non-event: the resource was already current. */
+.sync-stage-skipped,
+.sync-stage-pending {
   color: var(--color-text-dim);
 }
 
@@ -93,12 +92,7 @@
   color: var(--color-text-2);
 }
 
-.sync-stage-pending {
-  color: var(--color-text-dim);
-}
-
 .sync-strip-note {
-  margin: 0;
   max-width: 300px;
   font-size: var(--type-body);
   line-height: 1.45;

@@ -1,6 +1,4 @@
 import type { Launch } from "../../api/types";
-import { byNetAsc, byNetDesc } from "./sort";
-
 /** The three tabs of the launch list. */
 export type LaunchStage = "upcoming" | "decided" | "previous";
 
@@ -42,20 +40,15 @@ export function isPreviousLaunch(launch: Launch): boolean {
   return hasStatus(launch, PREVIOUS_STATUSES);
 }
 
-export const getUpcomingLaunches = (launches: Launch[]) =>
-  launches.filter(isUpcomingLaunch).sort(byNetAsc);
+const IN_STAGE: Record<LaunchStage, (launch: Launch) => boolean> = {
+  upcoming: isUpcomingLaunch,
+  decided: isDecidedLaunch,
+  previous: isPreviousLaunch,
+};
 
-export const getDecidedLaunches = (launches: Launch[]) =>
-  launches.filter(isDecidedLaunch).sort(byNetAsc);
-
-export const getPreviousLaunches = (launches: Launch[]) =>
-  launches.filter(isPreviousLaunch).sort(byNetDesc);
-
-export function launchesInStage(launches: Launch[], stage: LaunchStage) {
-  if (stage === "upcoming") return getUpcomingLaunches(launches);
-  if (stage === "decided") return getDecidedLaunches(launches);
-  return getPreviousLaunches(launches);
-}
+/** A stage's launches, unordered: getActiveLaunches sorts them. */
+export const launchesInStage = (launches: Launch[], stage: LaunchStage) =>
+  launches.filter(IN_STAGE[stage]);
 
 /**
  * Unfiltered per-stage totals. The predicates overlap on purpose (a past-dated

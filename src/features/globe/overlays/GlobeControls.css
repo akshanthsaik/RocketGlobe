@@ -1,8 +1,6 @@
-/* A single top-right column, opposite the mode total. Stacking keeps these
-   from colliding as controls are added. Every button takes the column's width
-   with its content centred, so the stack reads as one block; the minimum width
-   keeps it from shifting when the timeline label toggles. */
-.globe-overlays .globe-controls {
+/* One top-right column of equal-width buttons, so the stack reads as a block;
+   the minimum width keeps it still when the timeline label toggles. */
+.globe-controls {
   position: absolute;
   top: var(--overlay-gutter);
   right: var(--overlay-gutter);
@@ -23,13 +21,10 @@
   padding: var(--space-2) var(--space-3);
   background: var(--color-bg);
   border: 2px solid var(--color-neutral-800);
-  border-radius: 0;
   color: var(--color-text-2);
-  font-family: var(--font-heading);
   font-size: var(--type-body);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
-  cursor: pointer;
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
@@ -52,11 +47,9 @@
   flex: none;
 }
 
+/* Icons alone below this width: the mode total needs the room. */
 @media (max-width: 767px) {
-  /* Icon-only buttons need no shared label width. */
-  .globe-overlays .globe-controls {
-    top: var(--space-3);
-    right: var(--space-3);
+  .globe-controls {
     min-width: 0;
   }
 
@@ -64,7 +57,6 @@
     padding: var(--space-2);
   }
 
-  /* Icons alone below this width: the mode total needs the room. */
   .globe-control-label {
     display: none;
   }

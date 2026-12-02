@@ -13,15 +13,10 @@
    and the globe controls: active is raised with an accent top rule. */
 .filter-chip {
   padding: var(--space-1-5) var(--space-3);
-  background: transparent;
-  border: 0;
   border-top: 2px solid var(--color-neutral-800);
-  border-radius: 0;
   color: var(--color-text-3);
-  font-family: inherit;
   font-size: var(--type-body);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
   transition:
     background-color var(--transition-fast),
     border-top-color var(--transition-fast),

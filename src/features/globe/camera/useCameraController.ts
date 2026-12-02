@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as Cesium from "cesium";
 import { useAppStore } from "../../../store";
 import type { GlobeLayers } from "../viewer/useGlobeViewer";
 import {
@@ -14,12 +13,9 @@ import {
   type FocusSource,
   type PadTarget,
 } from "./cameraIntent";
-import { FOCUS_ALTITUDE_METRES, flyToOverview, flyToPadFocus } from "./flights";
+import { flyToOverview, flyToPadFocus } from "./flights";
 
-interface FocusCard {
-  padName: string;
-  agencyName: string | null;
-}
+type FocusCard = Omit<PadTarget, "padId">;
 
 /**
  * The globe's only camera driver. Every focus source resolves to one intent
@@ -85,15 +81,7 @@ export function useCameraController(
       setFlownPadId(pad.id);
       isFlying.current = true;
 
-      flyToPadFocus(
-        viewer,
-        Cesium.Cartesian3.fromDegrees(
-          pad.longitude,
-          pad.latitude,
-          FOCUS_ALTITUDE_METRES,
-        ),
-        { onComplete: settle, onCancel: settle },
-      );
+      flyToPadFocus(viewer, pad.longitude, pad.latitude, settle);
     },
     [viewer, padById],
   );

@@ -32,10 +32,7 @@ export function deriveStages(run: SyncRun): Stage[] {
       ? (stats._rate_limited as Record<string, unknown>)
       : {};
 
-  const currentIndex = run.current_resource
-    ? SYNC_STAGES.indexOf(run.current_resource as SyncStage)
-    : -1;
-  const finished = !run.is_active;
+  const currentIndex = SYNC_STAGES.indexOf(run.current_resource as SyncStage);
 
   return SYNC_STAGES.map((name, index) => {
     const count = asNumber(stats[name]);
@@ -45,28 +42,25 @@ export function deriveStages(run: SyncRun): Stage[] {
       (entry) => entry === name || entry.startsWith(`${name}:`),
     );
 
-    let state: StageState;
-    if (wait != null) state = "blocked";
-    else if (wasSkipped) state = "skipped";
-    else if (finished) state = "done";
-    else if (index < currentIndex) state = "done";
-    else if (index === currentIndex) state = "active";
-    else state = "pending";
+    const cell = (state: StageState, detail: string): Stage => ({
+      name,
+      label: STAGE_LABELS[name],
+      state,
+      detail,
+    });
 
-    let detail: string;
-    if (state === "blocked") {
-      detail = wait != null ? `Retry in ${formatWait(wait)}` : "Rate limited";
-    } else if (state === "skipped") {
-      detail = "Already current";
-    } else if (state === "active") {
-      detail = count != null && count > 0 ? `${count} so far` : "Working";
-    } else if (state === "done") {
-      if (count == null) detail = "Done";
-      else detail = count === 0 ? "No changes" : `${count} updated`;
-    } else {
-      detail = "Waiting";
+    if (wait != null) return cell("blocked", `Retry in ${formatWait(wait)}`);
+    if (wasSkipped) return cell("skipped", "Already current");
+    if (!run.is_active || index < currentIndex) {
+      if (count == null) return cell("done", "Done");
+      return cell("done", count === 0 ? "No changes" : `${count} updated`);
     }
-
-    return { name, label: STAGE_LABELS[name], state, detail };
+    if (index === currentIndex) {
+      return cell(
+        "active",
+        count != null && count > 0 ? `${count} so far` : "Working",
+      );
+    }
+    return cell("pending", "Waiting");
   });
 }

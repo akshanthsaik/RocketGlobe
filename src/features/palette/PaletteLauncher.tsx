@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useShallow } from "zustand/react/shallow";
+import { useAppStore } from "../../store";
 import { Icon } from "../../ui/Icon";
 import { CommandPalette } from "./CommandPalette";
-import { useEntitySearch } from "./useEntitySearch";
+import { buildEntitySearch } from "./results";
 import "./PaletteLauncher.css";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -25,9 +27,22 @@ function isPaletteHotkey(event: KeyboardEvent): boolean {
 /** The header's search button and the Ctrl+K / ⌘K shortcut, both opening the palette. */
 export function PaletteLauncher() {
   const [isOpen, setIsOpen] = useState(false);
-  // Built here, not in the palette, so opening it never waits on indexing.
-  const search = useEntitySearch();
-  const close = useCallback(() => setIsOpen(false), []);
+  const data = useAppStore(
+    useShallow((s) => ({
+      launch: s.launches,
+      pad: s.pads,
+      rocket: s.rockets,
+      agency: s.agencies,
+      padById: s.padById,
+      rocketById: s.rocketById,
+      agencyById: s.agencyById,
+    })),
+  );
+  // Indexed here, not in the palette, so opening it never waits on indexing.
+  const search = useMemo(
+    () => buildEntitySearch(data, { ...data, nowMs: Date.now() }),
+    [data],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -60,7 +75,7 @@ export function PaletteLauncher() {
           would otherwise cap the dialog. */}
       {isOpen &&
         createPortal(
-          <CommandPalette search={search} onClose={close} />,
+          <CommandPalette search={search} onClose={() => setIsOpen(false)} />,
           document.body,
         )}
     </>

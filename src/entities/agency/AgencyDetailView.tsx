@@ -5,40 +5,27 @@ import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { EntityLaunches } from "../../features/sidebar/detail/EntityLaunches";
 import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
-import { StatRow } from "../../features/sidebar/detail/StatRow";
-import { useEntityLaunches } from "../../hooks/useEntityLaunches";
+import { useEntityLaunches } from "../../features/sidebar/detail/useEntityLaunches";
 import { useAppStore } from "../../store";
 import "./AgencyDetail.css";
 
 export function AgencyDetailView({ item: agency }: { item: Agency }) {
   const rockets = useAppStore((s) => s.rockets);
-  const allLaunches = useAppStore((s) => s.launches);
-
-  const { launches, upcomingLaunches, pastLaunches } = useEntityLaunches(
-    allLaunches,
-    agency.id,
-    "agency_id",
-  );
+  const launches = useEntityLaunches("agency_id", agency.id);
 
   const rocketCount = rockets.filter(
     (r) => r.manufacturer_id === agency.id,
   ).length;
   const padCount = new Set(
-    launches.map((l) => l.pad_id).filter((id): id is number => id != null),
+    launches.all.map((l) => l.pad_id).filter((id) => id != null),
   ).size;
 
   const facts = presentFacts([
-    agency.type ? { k: "Type", v: agency.type } : null,
-    agency.country_code
-      ? { k: "Country", v: getCountryLabel(agency.country_code) }
-      : null,
-    agency.founding_year
-      ? { k: "Founded", v: String(agency.founding_year) }
-      : null,
-    agency.administrator
-      ? { k: "Administrator", v: agency.administrator }
-      : null,
-    { k: "Status", v: agency.is_active ? "Active" : "Inactive" },
+    ["Type", agency.type],
+    ["Country", agency.country_code && getCountryLabel(agency.country_code)],
+    ["Founded", agency.founding_year ? String(agency.founding_year) : null],
+    ["Administrator", agency.administrator],
+    ["Status", agency.is_active ? "Active" : "Inactive"],
   ]);
 
   return (
@@ -71,18 +58,13 @@ export function AgencyDetailView({ item: agency }: { item: Agency }) {
         </section>
       )}
 
-      <StatRow
-        stats={[
-          { label: "Launches", value: launches.length },
-          { label: "Rockets", value: rocketCount },
-          { label: "Pads used", value: padCount },
-        ]}
-      />
-
       <EntityLaunches
-        upcoming={upcomingLaunches}
-        past={pastLaunches}
-        total={launches.length}
+        launches={launches}
+        stats={[
+          ["Launches", launches.all.length],
+          ["Rockets", rocketCount],
+          ["Pads used", padCount],
+        ]}
         empty="No launches credited to this agency on record."
       />
     </DetailLayout>

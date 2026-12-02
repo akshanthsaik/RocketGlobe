@@ -1,5 +1,6 @@
 /* Title and meta on the left, the launch count as a right-aligned column
-   under the list's "Launches" head, so a list scans as a ranking. */
+   under the list's "Launches" head, so a list scans as a ranking. A detail
+   view's related links reuse the row with a caret in the count column. */
 .entity-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -41,24 +42,26 @@
   gap: var(--space-1) var(--space-2);
 }
 
+.entity-row-name,
+.entity-row-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .entity-row-name {
   font-family: var(--font-heading);
   font-weight: var(--weight-semibold);
   font-size: var(--type-row);
   letter-spacing: var(--tracking-title);
   color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .entity-row-sub {
   margin-top: var(--space-1);
   font-size: var(--type-body);
   color: var(--color-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .entity-row-count {
@@ -93,6 +96,14 @@
   font-weight: var(--weight-semibold);
   font-size: var(--type-body);
   color: var(--color-text-3);
+}
+
+.entity-row-arrow {
+  color: var(--color-text-muted);
+}
+
+.entity-row:hover .entity-row-arrow {
+  color: var(--color-text);
 }
 
 .entity-row-tag {

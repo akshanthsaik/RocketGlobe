@@ -17,14 +17,16 @@ export const PAD_TIERS = [
   { min: 0, label: "Never flown", fill: null, size: 8 },
 ] as const;
 
-type PadTier = (typeof PAD_TIERS)[number];
-
-export function tierFor(launchCount: number): PadTier {
-  return (
-    PAD_TIERS.find((tier) => launchCount >= tier.min) ??
-    PAD_TIERS[PAD_TIERS.length - 1]
-  );
+/** The first tier `count` reaches, else the quietest. */
+function findTier<T extends { min: number }>(
+  tiers: readonly T[],
+  count: number,
+) {
+  return tiers.find((tier) => count >= tier.min) ?? tiers[tiers.length - 1];
 }
+
+export const tierFor = (launchCount: number) =>
+  findTier(PAD_TIERS, launchCount);
 
 /**
  * Agencies mode country shading: agencies headquartered per country. Same
@@ -38,11 +40,5 @@ export const AGENCY_COUNTRY_TIERS = [
   { min: 1, label: "1 to 5", fill: QUIETEST },
 ] as const;
 
-type AgencyCountryTier = (typeof AGENCY_COUNTRY_TIERS)[number];
-
-export function agencyCountryTierFor(count: number): AgencyCountryTier {
-  return (
-    AGENCY_COUNTRY_TIERS.find((tier) => count >= tier.min) ??
-    AGENCY_COUNTRY_TIERS[AGENCY_COUNTRY_TIERS.length - 1]
-  );
-}
+export const agencyCountryTierFor = (count: number) =>
+  findTier(AGENCY_COUNTRY_TIERS, count);

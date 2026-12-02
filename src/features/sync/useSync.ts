@@ -22,6 +22,9 @@ const MAX_POLLS = 1200;
 /** Consecutive failed polls tolerated before tracking is abandoned. */
 const MAX_FAILED_POLLS = 3;
 
+const rateLimitMessage = (seconds: number) =>
+  `LL2 rate limit active. Try sync again in about ${formatWait(seconds)}.`;
+
 /**
  * Starts a backend sync, polls its run until it ends, and tracks the LL2
  * cooldown it reports. The run happens in a backend subprocess; nothing here
@@ -40,7 +43,7 @@ export function useSync() {
 
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The polling run's timer; replaced or cleared to cancel it, even mid-request.
-  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // An automatic run reports nothing: its progress strip and the "Synced"
   // label are enough, and an offline app must not raise a banner every hour.
   const quietRun = useRef(false);
@@ -65,19 +68,22 @@ export function useSync() {
   const startCooldown = (seconds: number) =>
     setCooldownUntilMs(Date.now() + seconds * 1000);
 
-  const stopPolling = (failure?: string) => {
-    if (pollTimer.current) clearTimeout(pollTimer.current);
-    pollTimer.current = null;
-    if (failure === undefined) return;
+  const stopPolling = () => {
+    clearTimeout(pollTimer.current);
+    pollTimer.current = undefined;
+  };
+
+  const fail = (message: string) => {
+    stopPolling();
     setIsSyncing(false);
-    console.error(failure);
-    notify("error", failure, 10000);
+    console.error(message);
+    notify("error", message, 10000);
   };
 
   useEffect(
     () => () => {
       clearTimeout(feedbackTimer.current);
-      if (pollTimer.current) clearTimeout(pollTimer.current);
+      clearTimeout(pollTimer.current);
     },
     [],
   );
@@ -90,9 +96,7 @@ export function useSync() {
     getSyncStatus(null)
       .then((response) => (response.ok ? response.json() : null))
       .then((data: SyncStatusResponse | null) => {
-        if (!cancelled && data && typeof data === "object") {
-          setLastSyncedAt(data.last_synced_at ?? null);
-        }
+        if (!cancelled && data) setLastSyncedAt(data.last_synced_at ?? null);
       })
       .catch((error) => console.error("Failed to read last sync time", error));
     return () => {
@@ -141,8 +145,7 @@ export function useSync() {
     // Chained, not an interval, so a slow reply never overlaps the next poll.
     const pollOnce = async () => {
       const handle = pollTimer.current;
-      if (++polls > MAX_POLLS)
-        return stopPolling("Sync status polling timed out.");
+      if (++polls > MAX_POLLS) return fail("Sync status polling timed out.");
 
       let data: SyncStatusResponse;
       try {
@@ -150,13 +153,11 @@ export function useSync() {
         if (!response.ok)
           throw new Error(`Status check failed: ${response.status}`);
         data = await response.json();
-        if (!data || typeof data !== "object")
-          throw new Error("Malformed sync status response");
       } catch (error) {
         if (pollTimer.current !== handle) return;
         console.error("Failed while polling sync status", error);
         if (++failedPolls >= MAX_FAILED_POLLS)
-          return stopPolling("Failed to poll sync status.");
+          return fail("Failed to poll sync status.");
         pollTimer.current = setTimeout(pollOnce, POLL_INTERVAL_MS);
         return;
       }
@@ -175,11 +176,7 @@ export function useSync() {
   const sync = async ({ quiet = false }: { quiet?: boolean } = {}) => {
     quietRun.current = quiet;
     if (isCoolingDown) {
-      notify(
-        "info",
-        `LL2 rate limit active. Try sync again in about ${formatWait(cooldownSeconds)}.`,
-        6000,
-      );
+      notify("info", rateLimitMessage(cooldownSeconds), 6000);
       return;
     }
 
@@ -202,11 +199,11 @@ export function useSync() {
           7000,
         );
         setIsSyncing(true);
-        const runId =
+        pollRun(
           typeof payload.run_id === "string" && payload.run_id
             ? payload.run_id
-            : null;
-        pollRun(runId);
+            : null,
+        );
       } else if (response.status === 429) {
         const retrySeconds =
           toPositiveSeconds(payload.retry_after_seconds) ??
@@ -215,27 +212,18 @@ export function useSync() {
         notify(
           retrySeconds ? "info" : "error",
           retrySeconds
-            ? `LL2 rate limit active. Try sync again in about ${formatWait(retrySeconds)}.`
+            ? rateLimitMessage(retrySeconds)
             : "Sync is temporarily rate-limited.",
           10000,
         );
       } else {
-        const errorText =
+        const detail =
           typeof payload.detail === "string" ? payload.detail : bodyText;
-        console.error(
-          `Failed to trigger sync: ${errorText || response.status}`,
-        );
-        notify(
-          "error",
-          `Failed to start sync: ${errorText || response.status}`,
-          10000,
-        );
+        fail(`Failed to start sync: ${detail || response.status}`);
       }
     } catch (error) {
-      console.error("Failed to trigger sync", error);
-      stopPolling();
-      setIsSyncing(false);
-      notify("error", "Failed to trigger sync.", 10000);
+      console.error(error);
+      fail("Failed to trigger sync.");
     }
   };
 

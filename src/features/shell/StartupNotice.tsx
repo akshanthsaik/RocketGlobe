@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import "./StartupNotice.css";
 
-/** After this long, a first load has stopped being "starting" and has become
- *  "waiting on the backend" — which is worth saying out loud. */
+/** After this long, a first load is "waiting on the backend", worth saying out loud. */
 const SLOW_START_MS = 4000;
 
 interface StartupNoticeProps {

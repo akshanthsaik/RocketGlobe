@@ -3,9 +3,11 @@
  * handlers so both agree on what counts as a target. Cesium-free, so it is unit
  * tested with plain fixtures.
  */
-export type HoverTarget =
-  | { kind: "pad"; id: number; name: string }
-  | { kind: "agency"; id: number; name: string };
+export interface HoverTarget {
+  kind: "pad" | "agency";
+  id: number;
+  name: string;
+}
 
 /**
  * Cesium's `PropertyBag` exposes each entry as a `Property`, so raw values are
@@ -40,23 +42,14 @@ export function hoverTargetFromPick(picked: unknown): HoverTarget | null {
   if (!entity || typeof entity !== "object") return null;
 
   const properties = (entity as { properties?: unknown }).properties;
-  const type = readProperty(properties, "type");
+  const kind = readProperty(properties, "type");
+  if (kind !== "pad" && kind !== "agency") return null;
 
-  if (type === "pad") {
-    const id = readProperty(properties, "padId");
-    if (typeof id !== "number") return null;
-    const name = readProperty(properties, "padName");
-    return { kind: "pad", id, name: typeof name === "string" ? name : "" };
-  }
-
-  if (type === "agency") {
-    const id = readProperty(properties, "agencyId");
-    if (typeof id !== "number") return null;
-    const name = readProperty(properties, "agencyName");
-    return { kind: "agency", id, name: typeof name === "string" ? name : "" };
-  }
-
-  return null;
+  // Markers carry `padId`/`padName` or `agencyId`/`agencyName`.
+  const id = readProperty(properties, `${kind}Id`);
+  if (typeof id !== "number") return null;
+  const name = readProperty(properties, `${kind}Name`);
+  return { kind, id, name: typeof name === "string" ? name : "" };
 }
 
 /**
@@ -74,5 +67,5 @@ export function hoverTargetsEqual(
 
 /** The globe entity id a target corresponds to, matching `syncPads`/`syncAgencies`. */
 export function entityIdForHoverTarget(target: HoverTarget): string {
-  return target.kind === "pad" ? `pad-${target.id}` : `agency-${target.id}`;
+  return `${target.kind}-${target.id}`;
 }

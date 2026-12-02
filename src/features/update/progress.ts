@@ -8,8 +8,6 @@ export interface DownloadProgress {
 
 export const NO_PROGRESS: DownloadProgress = { downloaded: 0, total: null };
 
-const BYTES_PER_MB = 1024 * 1024;
-
 export function applyDownloadEvent(
   progress: DownloadProgress,
   event: DownloadEvent,
@@ -32,13 +30,10 @@ export function progressFraction({
   downloaded,
   total,
 }: DownloadProgress): number | null {
-  if (total === null) return null;
-  return Math.min(1, downloaded / total);
+  return total === null ? null : Math.min(1, downloaded / total);
 }
 
-function toMegabytes(bytes: number): string {
-  return (bytes / BYTES_PER_MB).toFixed(1);
-}
+const toMegabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
 
 export function formatDownloadProgress({
   downloaded,

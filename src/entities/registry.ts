@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Agency, Pad, Rocket } from "../api/types";
+import type { RecordIndexes } from "../domain/launches/records";
 import type { SearchDocument } from "../domain/search/search";
 import { agencyModule } from "./agency";
 import type { EntityByKind, EntityKind, GlobeMode } from "./kinds";
@@ -8,10 +8,7 @@ import { padModule } from "./pad";
 import { rocketModule } from "./rocket";
 
 /** Lookups a search document can draw on beyond the item itself. */
-export interface SearchContext {
-  padById: Map<number, Pad>;
-  rocketById: Map<number, Rocket>;
-  agencyById: Map<number, Agency>;
+export interface SearchContext extends RecordIndexes {
   nowMs: number;
 }
 
@@ -38,7 +35,7 @@ export interface EntityModule<K extends EntityKind> {
   };
 }
 
-/** Registered kinds. Adding a kind means adding it here and to ENTITY_ORDER. */
+/** Registered kinds, in header order. */
 const ENTITY_MODULES: { [K in EntityKind]: EntityModule<K> } = {
   launch: launchModule,
   pad: padModule,
@@ -46,13 +43,7 @@ const ENTITY_MODULES: { [K in EntityKind]: EntityModule<K> } = {
   agency: agencyModule,
 };
 
-/** Header order. */
-export const ENTITY_ORDER: readonly EntityKind[] = [
-  "launch",
-  "pad",
-  "rocket",
-  "agency",
-];
+export const ENTITY_ORDER = Object.keys(ENTITY_MODULES) as EntityKind[];
 
 export function moduleFor<K extends EntityKind>(kind: K): EntityModule<K> {
   return ENTITY_MODULES[kind];

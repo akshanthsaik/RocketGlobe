@@ -24,13 +24,6 @@
   overflow-wrap: anywhere;
 }
 
-.empty-state-text {
-  max-width: 34ch;
-  font-size: var(--type-body);
-  line-height: 1.55;
-  color: var(--color-text-3);
-}
-
 /* Inside a detail view the body already supplies the side gutter. */
 .empty-state.in-section {
   margin-top: var(--space-5);

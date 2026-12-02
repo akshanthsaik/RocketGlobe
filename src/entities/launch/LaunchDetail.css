@@ -12,16 +12,6 @@
   object-fit: cover;
 }
 
-.net-stamp {
-  font-family: var(--font-heading);
-  font-weight: var(--weight-extrabold);
-  font-size: var(--type-display);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-text);
-}
-
 .net-note {
   margin-top: var(--space-1);
   font-size: var(--type-body);

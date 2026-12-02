@@ -6,11 +6,27 @@ import { YearHistogram } from "../../../ui/YearHistogram";
 import { tierFor } from "../padTiers";
 import "./PadInsetView.css";
 
+interface PadFocusCardProps {
+  padName: string;
+  agencyName: string | null;
+}
+
+/** Shown during a flight, in the slot the inset takes on arrival. */
+export function PadFocusCard({ padName, agencyName }: PadFocusCardProps) {
+  return (
+    <div className="pad-focus-card" role="status" aria-live="polite">
+      <div className="inset-kicker">Focusing</div>
+      <div className="inset-title">{padName}</div>
+      {agencyName && <div className="pad-focus-agency">{agencyName}</div>}
+    </div>
+  );
+}
+
 interface PadInsetViewProps {
-  pad?: Pad | null;
-  launch?: Launch | null;
+  pad: Pad | null | undefined;
+  launch: Launch | null;
   /** This pad's launches per year, gap years included. Empty is fine. */
-  history?: YearBucket[];
+  history: YearBucket[];
 }
 
 /** Close-up card for a pad. Its yearly bars take the pad's activity-tier colour. */
@@ -18,7 +34,6 @@ export function PadInsetView({ pad, launch, history }: PadInsetViewProps) {
   if (!pad) return null;
 
   const tier = tierFor(pad.total_launch_count);
-  const bars = history ?? [];
 
   return (
     <div className="pad-inset-view">
@@ -32,16 +47,16 @@ export function PadInsetView({ pad, launch, history }: PadInsetViewProps) {
         </div>
       </div>
 
-      {bars.length > 0 && (
+      {history.length > 0 && (
         <div className="inset-history">
           <YearHistogram
             className="inset-history-bars"
-            buckets={bars}
+            buckets={history}
             fillFor={() => tier.fill ?? "var(--color-neutral-700)"}
           />
           <div className="inset-history-axis">
-            <span>{bars[0].year}</span>
-            <span>{bars[bars.length - 1].year}</span>
+            <span>{history[0].year}</span>
+            <span>{history[history.length - 1].year}</span>
           </div>
         </div>
       )}

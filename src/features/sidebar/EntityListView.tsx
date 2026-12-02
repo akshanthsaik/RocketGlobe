@@ -1,30 +1,19 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
-import type { LaunchForeignKey } from "../../api/types";
+import { useMemo, useState } from "react";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { useEntityLaunchCounts } from "../../hooks/useEntityLaunchCounts";
-import { usePaginatedList } from "../../hooks/usePaginatedList";
 import { useAppStore, type AppState } from "../../store";
 import type { IndexedKind } from "../../store/navigationSlice";
 import { ChipGroup, type Choice } from "../../ui/ChipGroup";
 import { EmptyState } from "../../ui/EmptyState";
-import { LoadMoreButton } from "../../ui/LoadMoreButton";
-import { SearchField } from "../../ui/SearchField";
-import "./ListView.css";
-
-const PAGE_SIZE = 150;
+import { EntityRow, type EntityRowContent } from "./EntityRow";
+import { ListView } from "./ListView";
 
 type SortKey = "launches" | "name";
-
-interface Counted<T> {
-  item: T;
-  launchCount: number;
-}
 
 /** Everything one entity kind's list needs; the view itself is shared. */
 export interface EntityListConfig<T extends { id: number; name: string }> {
   kind: IndexedKind;
   select: (state: AppState) => T[];
-  countKey: LaunchForeignKey;
   /** Plural noun for the "12 of 40 pads" line and the empty state. */
   noun: string;
   placeholder: string;
@@ -35,7 +24,7 @@ export interface EntityListConfig<T extends { id: number; name: string }> {
     matches: (item: T, chip: string) => boolean;
   };
   sortChoices: readonly Choice<SortKey>[];
-  renderRow: (row: Counted<T>, open: () => void) => ReactNode;
+  row: (item: T) => EntityRowContent;
 }
 
 export function EntityListView<T extends { id: number; name: string }>({
@@ -55,7 +44,7 @@ export function EntityListView<T extends { id: number; name: string }>({
     setEntitySearch(config.kind, query),
   );
 
-  const counts = useEntityLaunchCounts(launches, config.countKey);
+  const counts = useEntityLaunchCounts(launches, `${config.kind}_id`);
 
   const rows = useMemo(() => {
     const query = committedQuery.toLowerCase();
@@ -78,9 +67,6 @@ export function EntityListView<T extends { id: number; name: string }>({
       );
   }, [items, counts, committedQuery, sortBy, chip, config]);
 
-  const { visibleItems, visibleCount, canLoadMore, loadMore, onScroll } =
-    usePaginatedList(rows, PAGE_SIZE);
-
   // "retired rockets" under a narrowing chip; the first chip matches everything.
   const chipChoice = config.chips?.choices.find((c) => c.value === chip);
   const chipNoun =
@@ -94,14 +80,11 @@ export function EntityListView<T extends { id: number; name: string }>({
   };
 
   return (
-    <div className="list-view">
-      <div className="list-view-header">
-        <SearchField
-          value={search.input}
-          onChange={search.onChange}
-          placeholder={config.placeholder}
-        />
-        {config.chips && (
+    <ListView
+      search={search}
+      placeholder={config.placeholder}
+      controls={
+        config.chips && (
           <ChipGroup
             choices={config.chips.choices}
             value={chip}
@@ -109,40 +92,39 @@ export function EntityListView<T extends { id: number; name: string }>({
             label={`Show ${config.noun}`}
             fill
           />
-        )}
-        <div className="result-count">
-          {Math.min(visibleCount, rows.length)} of {rows.length} {config.noun}
+        )
+      }
+      items={rows}
+      noun={config.noun}
+      head={
+        <div className="list-colhead">
+          <ChipGroup
+            choices={config.sortChoices}
+            value={sortBy}
+            onChange={setSortBy}
+            label="Sort order"
+          />
+          <span className="list-colhead-label">Launches</span>
         </div>
-      </div>
-
-      <div className="list-view-scroll" onScroll={onScroll}>
-        {rows.length > 0 && (
-          <div className="list-colhead">
-            <ChipGroup
-              choices={config.sortChoices}
-              value={sortBy}
-              onChange={setSortBy}
-              label="Sort order"
-            />
-            <span className="list-colhead-label">Launches</span>
-          </div>
-        )}
-        {visibleItems.map((row) => (
-          <Fragment key={row.item.id}>
-            {config.renderRow(row, () => navigateTo(config.kind, row.item.id))}
-          </Fragment>
-        ))}
-        {rows.length === 0 &&
-          (committedQuery ? (
-            <EmptyState
-              title={`No ${config.noun} match “${committedQuery}”.`}
-              action={{ label: "Clear search", onClick: clearSearch }}
-            />
-          ) : (
-            <EmptyState title={`No ${chipNoun} in the local copy.`} />
-          ))}
-        {canLoadMore && <LoadMoreButton onClick={loadMore} />}
-      </div>
-    </div>
+      }
+      renderItem={({ item, launchCount }) => (
+        <EntityRow
+          key={item.id}
+          {...config.row(item)}
+          launchCount={launchCount}
+          onOpen={() => navigateTo(config.kind, item.id)}
+        />
+      )}
+      empty={
+        committedQuery ? (
+          <EmptyState
+            title={`No ${config.noun} match “${committedQuery}”.`}
+            action={{ label: "Clear search", onClick: clearSearch }}
+          />
+        ) : (
+          <EmptyState title={`No ${chipNoun} in the local copy.`} />
+        )
+      }
+    />
   );
 }

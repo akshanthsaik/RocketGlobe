@@ -3,10 +3,8 @@ import "./SearchField.css";
 interface SearchFieldProps {
   value: string;
   onChange: (value: string) => void;
+  /** Doubles as the accessible name: "Search pads by name" reads well as one. */
   placeholder: string;
-  /** Accessible name. Defaults to the placeholder, which reads well for the
-   *  list searches this serves ("Search pads by name"). */
-  label?: string;
 }
 
 /** Icon and input share one bordered field, so the pair reads as one control. */
@@ -14,7 +12,6 @@ export function SearchField({
   value,
   onChange,
   placeholder,
-  label,
 }: SearchFieldProps) {
   return (
     <div className="search-field">
@@ -37,7 +34,7 @@ export function SearchField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        aria-label={label ?? placeholder}
+        aria-label={placeholder}
       />
     </div>
   );

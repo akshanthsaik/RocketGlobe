@@ -7,7 +7,7 @@ import {
 } from "./cameraSafety";
 
 /** Altitude the camera settles at over a focused pad. */
-export const FOCUS_ALTITUDE_METRES = 650_000;
+const FOCUS_ALTITUDE_METRES = 650_000;
 
 /**
  * Cesium's arc controls. Above `pitchAdjustHeight` the camera looks ahead
@@ -17,66 +17,58 @@ export const FOCUS_ALTITUDE_METRES = 650_000;
 const FLYOVER_PITCH_ADJUST_HEIGHT = FOCUS_ALTITUDE_METRES;
 const FLYOVER_MAXIMUM_HEIGHT = 2_500_000;
 
-interface FlightCallbacks {
-  onComplete?: () => void;
-  onCancel?: () => void;
-}
-
-/** The one way the globe flies to a pad. */
-export function flyToPadFocus(
+function flyTo(
   viewer: Cesium.Viewer,
   destination: Cesium.Cartesian3,
-  callbacks: FlightCallbacks,
+  options: { duration: number; maximumHeight?: number; settle?: () => void },
 ) {
-  // A non-finite destination crashes Cesium inside its tween; refuse it.
-  const { x, y, z } = destination;
-  if (![x, y, z].every(Number.isFinite)) {
-    console.warn(
-      "flyToPadFocus: destination has non-finite component, skipping flight",
-      destination,
-    );
-    callbacks.onCancel?.();
-    return;
-  }
-
   ensureCameraUsable(viewer);
 
   try {
     viewer.camera.flyTo({
       destination,
       orientation: NADIR_ORIENTATION,
-      duration: 2,
+      duration: options.duration,
       pitchAdjustHeight: FLYOVER_PITCH_ADJUST_HEIGHT,
-      maximumHeight: FLYOVER_MAXIMUM_HEIGHT,
-      complete: callbacks.onComplete,
-      cancel: callbacks.onCancel,
+      maximumHeight: options.maximumHeight,
+      complete: options.settle,
+      cancel: options.settle,
     });
   } catch (error) {
-    console.error(
-      "flyToPadFocus: camera.flyTo threw synchronously, recovering camera",
-      error,
-    );
+    console.error("camera.flyTo threw synchronously, recovering camera", error);
     recoverCamera(viewer);
-    callbacks.onCancel?.();
+    options.settle?.();
   }
+}
+
+/** The one way the globe flies to a pad. `settle` runs however it ends. */
+export function flyToPadFocus(
+  viewer: Cesium.Viewer,
+  longitude: number,
+  latitude: number,
+  settle: () => void,
+) {
+  const destination = Cesium.Cartesian3.fromDegrees(
+    longitude,
+    latitude,
+    FOCUS_ALTITUDE_METRES,
+  );
+  // A non-finite destination crashes Cesium inside its tween; refuse it.
+  const { x, y, z } = destination;
+  if (![x, y, z].every(Number.isFinite)) {
+    console.warn("flyToPadFocus: non-finite destination, skipping flight");
+    settle();
+    return;
+  }
+
+  flyTo(viewer, destination, {
+    duration: 2,
+    maximumHeight: FLYOVER_MAXIMUM_HEIGHT,
+    settle,
+  });
 }
 
 /** Back to the whole-Earth view. */
 export function flyToOverview(viewer: Cesium.Viewer) {
-  ensureCameraUsable(viewer);
-
-  try {
-    viewer.camera.flyTo({
-      destination: DEFAULT_CAMERA_DESTINATION,
-      orientation: NADIR_ORIENTATION,
-      duration: 1.5,
-      pitchAdjustHeight: FLYOVER_PITCH_ADJUST_HEIGHT,
-    });
-  } catch (error) {
-    console.error(
-      "flyToOverview: camera.flyTo threw synchronously, recovering camera",
-      error,
-    );
-    recoverCamera(viewer);
-  }
+  flyTo(viewer, DEFAULT_CAMERA_DESTINATION, { duration: 1.5 });
 }

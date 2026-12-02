@@ -1,12 +1,26 @@
-.globe-overlays .pad-inset-view {
+/* The bottom-right pad card: PadFocusCard while a flight is in the air,
+   PadInsetView once it lands. */
+.pad-focus-card,
+.pad-inset-view {
   width: var(--inset-width);
   background: var(--color-bg);
   border: 2px solid var(--color-neutral-800);
+}
+
+.pad-inset-view {
   pointer-events: auto;
 }
 
+.pad-focus-card,
 .inset-header {
   padding: 10px 12px;
+}
+
+.pad-focus-card {
+  animation: fade-in var(--transition-fast);
+}
+
+.inset-header {
   border-bottom: var(--rule-section);
 }
 
@@ -20,20 +34,39 @@
   font-weight: var(--weight-semibold);
   font-size: var(--type-body);
   color: var(--color-text);
+}
+
+.inset-title,
+.inset-launch,
+.pad-focus-agency {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.inset-coords {
+.pad-focus-card .inset-title {
+  margin-top: 1px;
+}
+
+.pad-focus-agency {
+  margin-top: 2px;
+}
+
+.inset-coords,
+.inset-activity,
+.inset-launch,
+.pad-focus-agency {
   font-size: var(--type-label);
-  font-variant-numeric: tabular-nums;
   color: var(--color-text-3);
 }
 
+.inset-coords,
+.inset-activity {
+  font-variant-numeric: tabular-nums;
+}
+
 /* This pad's launches per year. The bars are YearHistogram's, shared with the
-   Timeline scrubber; only their height and the surface behind them are set
-   here. */
+   Timeline scrubber; only their height and surface are set here. */
 .inset-history {
   padding: 10px 12px;
   background: var(--color-bg-well);
@@ -55,26 +88,14 @@
 .inset-activity {
   padding: 8px 12px;
   border-top: var(--rule-section);
-  font-size: var(--type-label);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-3);
 }
 
 .inset-launch {
   padding: 9px 12px;
   border-top: var(--rule-section);
-  font-size: var(--type-label);
-  color: var(--color-text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @media (max-width: 767px) {
-  .globe-overlays .pad-inset-view {
-    width: var(--inset-width-mobile);
-  }
-
   .inset-history-bars {
     height: 40px;
   }

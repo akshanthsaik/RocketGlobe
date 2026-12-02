@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useDebouncedCallback } from "./useDebouncedCallback";
+import { useEffect, useRef, useState } from "react";
 
 const SEARCH_DEBOUNCE_MS = 200;
 
@@ -12,17 +11,20 @@ export function useDebouncedSearch(
   commit: (query: string) => void,
 ) {
   const [input, setInput] = useState(committed);
-  const debouncedCommit = useDebouncedCallback(commit, SEARCH_DEBOUNCE_MS);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const onChange = (value: string) => {
     setInput(value);
-    debouncedCommit(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => commit(value), SEARCH_DEBOUNCE_MS);
   };
 
   /** Empty the box and drop any pending commit. */
   const reset = () => {
     setInput("");
-    debouncedCommit.cancel();
+    clearTimeout(timer.current);
   };
 
   return { input, onChange, reset };

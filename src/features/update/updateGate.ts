@@ -1,7 +1,5 @@
-let resolveSettled: () => void = () => {};
-const settled = new Promise<void>((resolve) => {
-  resolveSettled = resolve;
-});
+let resolveSettled = () => {};
+const settled = new Promise<void>((resolve) => (resolveSettled = resolve));
 
 // Dev builds never check for updates, so nothing should wait on one.
 if (import.meta.env.DEV) resolveSettled();

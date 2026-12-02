@@ -4,12 +4,11 @@ import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { EntityLaunches } from "../../features/sidebar/detail/EntityLaunches";
 import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
-import { StatRow } from "../../features/sidebar/detail/StatRow";
+import { RelatedLink } from "../../features/sidebar/detail/RelatedLink";
+import { useEntityLaunches } from "../../features/sidebar/detail/useEntityLaunches";
 import { ViewSection } from "../../features/sidebar/detail/ViewSection";
-import { useEntityLaunches } from "../../hooks/useEntityLaunches";
 import { useAppStore } from "../../store";
-import { StatusBadge } from "../../ui/StatusBadge";
-import { RelatedLink } from "../../ui/RelatedLink";
+import { StatusMark } from "../../ui/StatusMark";
 import "./RocketDetail.css";
 
 /** Bars are drawn against fixed references sized past the largest vehicles
@@ -23,13 +22,7 @@ const MIN_BAR_PERCENT = 1.5;
 export function RocketDetailView({ item: rocket }: { item: Rocket }) {
   const navigateTo = useAppStore((s) => s.navigateTo);
   const agencyById = useAppStore((s) => s.agencyById);
-  const allLaunches = useAppStore((s) => s.launches);
-
-  const { launches, upcomingLaunches, pastLaunches } = useEntityLaunches(
-    allLaunches,
-    rocket.id,
-    "rocket_id",
-  );
+  const launches = useEntityLaunches("rocket_id", rocket.id);
 
   const manufacturer =
     rocket.manufacturer_id != null
@@ -37,24 +30,19 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
       : undefined;
 
   // Every spec is nullable in the feed; absent ones are dropped, not zeroed.
+  const measure = (value: number | null | undefined, unit: string) =>
+    value != null && `${formatNumber(value)} ${unit}`;
   const specs = presentFacts([
-    rocket.family ? { k: "Family", v: rocket.family } : null,
-    rocket.variant ? { k: "Variant", v: rocket.variant } : null,
-    rocket.length != null
-      ? { k: "Height", v: `${formatNumber(rocket.length)} m` }
-      : null,
-    rocket.diameter != null
-      ? { k: "Diameter", v: `${formatNumber(rocket.diameter)} m` }
-      : null,
-    rocket.launch_mass != null
-      ? { k: "Launch mass", v: `${formatNumber(rocket.launch_mass)} t` }
-      : null,
-    rocket.thrust != null
-      ? { k: "Thrust", v: `${formatNumber(rocket.thrust)} kN` }
-      : null,
-    rocket.is_reusable != null
-      ? { k: "Reusable", v: rocket.is_reusable ? "Yes" : "Expendable" }
-      : null,
+    ["Family", rocket.family],
+    ["Variant", rocket.variant],
+    ["Height", measure(rocket.length, "m")],
+    ["Diameter", measure(rocket.diameter, "m")],
+    ["Launch mass", measure(rocket.launch_mass, "t")],
+    ["Thrust", measure(rocket.thrust, "kN")],
+    [
+      "Reusable",
+      rocket.is_reusable != null && (rocket.is_reusable ? "Yes" : "Expendable"),
+    ],
   ]);
 
   const payloads = [
@@ -76,8 +64,8 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
     <DetailLayout title="Rocket">
       <div className="view-lede">
         <h3 className="view-name">{rocket.full_name || rocket.name}</h3>
-        <StatusBadge
-          active={rocket.is_active}
+        <StatusMark
+          tone={rocket.is_active ? "solid" : "outline"}
           label={rocket.is_active ? "Flying" : "Retired"}
         />
       </div>
@@ -152,18 +140,13 @@ export function RocketDetailView({ item: rocket }: { item: Rocket }) {
         </ViewSection>
       )}
 
-      <StatRow
-        stats={[
-          { label: "Total", value: launches.length },
-          { label: "Upcoming", value: upcomingLaunches.length },
-          { label: "Flown", value: pastLaunches.length },
-        ]}
-      />
-
       <EntityLaunches
-        upcoming={upcomingLaunches}
-        past={pastLaunches}
-        total={launches.length}
+        launches={launches}
+        stats={[
+          ["Total", launches.all.length],
+          ["Upcoming", launches.upcoming.length],
+          ["Flown", launches.past.length],
+        ]}
         empty="No launches of this rocket on record."
       />
     </DetailLayout>

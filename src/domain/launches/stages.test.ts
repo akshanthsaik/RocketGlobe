@@ -1,14 +1,12 @@
 import { describe, it, expect } from "vitest";
 import type { Launch } from "../../api/types";
-import { FUTURE, PAST, daysFromNow, makeLaunch } from "../../test/factories";
+import { FUTURE, PAST, makeLaunch } from "../../test/factories";
 import {
-  getDecidedLaunches,
-  getPreviousLaunches,
   getStageCounts,
-  getUpcomingLaunches,
   isDecidedLaunch,
   isPreviousLaunch,
   isUpcomingLaunch,
+  launchesInStage,
   type LaunchStage,
 } from "./stages";
 
@@ -52,22 +50,6 @@ describe("launch stage classification", () => {
     const launch = makeLaunch({ status: "Go for Launch", net: FUTURE });
     expect(stagesOf(launch)).toEqual(["upcoming"]);
   });
-
-  it("orders upcoming and decided soonest first, previous most recent first", () => {
-    const launches = [
-      makeLaunch({ id: 1, status_abbrev: "TBD", net: daysFromNow(9) }),
-      makeLaunch({ id: 2, status_abbrev: "TBD", net: daysFromNow(2) }),
-      makeLaunch({ id: 3, status_abbrev: "Go", net: daysFromNow(5) }),
-      makeLaunch({ id: 4, status_abbrev: "Go", net: daysFromNow(1) }),
-      makeLaunch({ id: 5, status_abbrev: "Success", net: daysFromNow(-9) }),
-      makeLaunch({ id: 6, status_abbrev: "Failure", net: daysFromNow(-2) }),
-    ];
-    const ids = (list: Launch[]) => list.map((launch) => launch.id);
-
-    expect(ids(getUpcomingLaunches(launches))).toEqual([2, 1]);
-    expect(ids(getDecidedLaunches(launches))).toEqual([4, 3]);
-    expect(ids(getPreviousLaunches(launches))).toEqual([6, 5]);
-  });
 });
 
 describe("getStageCounts", () => {
@@ -84,9 +66,9 @@ describe("getStageCounts", () => {
 
     const counts = getStageCounts(launches);
 
-    expect(counts.upcoming).toBe(getUpcomingLaunches(launches).length);
-    expect(counts.decided).toBe(getDecidedLaunches(launches).length);
-    expect(counts.previous).toBe(getPreviousLaunches(launches).length);
+    for (const stage of ["upcoming", "decided", "previous"] as const) {
+      expect(counts[stage]).toBe(launchesInStage(launches, stage).length);
+    }
   });
 
   it("counts a past-dated Go launch in both Decided and Previous", () => {

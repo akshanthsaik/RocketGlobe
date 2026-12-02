@@ -1,8 +1,5 @@
-export interface Fact {
-  k: string;
-  v: string;
-}
+/** A label and its value; a missing value drops the row rather than show a blank. */
+export type Fact = [label: string, value: string | false | null | undefined];
 
-/** Drops absent facts, so a nullable feed field renders as nothing, not a blank. */
-export const presentFacts = (facts: (Fact | null)[]): Fact[] =>
-  facts.filter((fact): fact is Fact => fact !== null);
+export const presentFacts = (facts: Fact[]) =>
+  facts.filter((fact): fact is [string, string] => Boolean(fact[1]));

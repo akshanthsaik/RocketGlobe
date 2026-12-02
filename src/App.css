@@ -1,7 +1,5 @@
-/* Three rows: header, a strip that carries sync state, and the
-   working area. The middle row is `auto`, so it collapses to
-   nothing when there is no strip to show and pushes the layout
-   down rather than covering it when there is. */
+/* Three rows: header, a sync strip or banner, and the working area. The
+   middle row is `auto`, so it collapses when there is nothing to show. */
 .app {
   display: grid;
   grid-template-rows: var(--header-height) auto minmax(0, 1fr);
@@ -12,25 +10,14 @@
   background: var(--color-bg);
 }
 
-/* Rows are assigned explicitly rather than by source order: the sync strip
-   only exists some of the time, and implicit placement would slide the
-   working area up into the `auto` row whenever it is absent. */
-.app > .header {
-  grid-row: 1;
-}
-
-.app > .sync-feedback,
-.app > .sync-strip {
-  grid-row: 2;
-}
-
+/* Pinned to the last row, so it never slides up into the middle row when the
+   sync strip is absent. The header and strip auto-place around it. */
 .app > .main-container {
   grid-row: 3;
 }
 
-/* Starts invisible and fades in once real content (not just the empty shell)
-   is ready to show - StartupNotice/WelcomeScreen sit outside this element
-   specifically so they stay visible immediately, unaffected by this. */
+/* Fades in once real content is ready. The startup notice and welcome screen
+   sit outside it so they show immediately. */
 .main-container {
   position: relative;
   display: flex;

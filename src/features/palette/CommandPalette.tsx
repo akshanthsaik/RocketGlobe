@@ -9,9 +9,8 @@ import {
 } from "react";
 import { Icon } from "../../ui/Icon";
 import { useSyncContext } from "../sync/syncContext";
-import { openEntity } from "./openEntity";
 import {
-  buildCommandGroup,
+  buildCommandGroups,
   buildEntityGroups,
   type EntitySearch,
   type PaletteItem,
@@ -38,8 +37,7 @@ export function CommandPalette({ search, onClose }: CommandPaletteProps) {
     () => buildEntityGroups(query, search, openedAtMs),
     [query, search, openedAtMs],
   );
-  const commandGroup = buildCommandGroup(query, sync);
-  const groups = commandGroup ? [commandGroup, ...entityGroups] : entityGroups;
+  const groups = [...buildCommandGroups(query, sync), ...entityGroups];
   const items = groups.flatMap((group) => group.items);
   const activeIndex = Math.min(active, items.length - 1);
 
@@ -59,13 +57,8 @@ export function CommandPalette({ search, onClose }: CommandPaletteProps) {
   }, [activeIndex]);
 
   const choose = (item: PaletteItem | undefined) => {
-    if (!item) return;
-    if (item.type === "command") {
-      if (item.unavailable) return;
-      item.command.run(sync);
-    } else {
-      openEntity(item.kind, item.id);
-    }
+    if (!item || item.disabled) return;
+    item.run();
     onClose();
   };
 
@@ -163,9 +156,7 @@ export function CommandPalette({ search, onClose }: CommandPaletteProps) {
                     className={`palette-option${index === activeIndex ? " active" : ""}`}
                     role="option"
                     aria-selected={index === activeIndex}
-                    aria-disabled={
-                      item.type === "command" && !!item.unavailable
-                    }
+                    aria-disabled={item.disabled ?? false}
                     onMouseMove={() => setActive(index)}
                     onClick={() => choose(item)}
                   >

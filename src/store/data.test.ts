@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { api, type PageParams } from "../api/entities";
+import { api } from "../api/entities";
 import {
   makeAgency,
   makeLaunch,
@@ -22,7 +22,7 @@ vi.mock("../api/entities", () => ({
 /** A correctly behaving collection endpoint: a stable slice per page. */
 const servePages =
   <T>(rows: T[]) =>
-  async ({ skip, limit }: PageParams) =>
+  async (skip: number, limit: number) =>
     rows.slice(skip, skip + limit);
 
 const makeLaunches = (count: number) =>

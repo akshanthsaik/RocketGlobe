@@ -80,6 +80,10 @@ export function installPicking(
   handlers: PickHandlers,
 ): () => void {
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  const recover = (what: string, error: unknown) => {
+    console.error(`Globe ${what}, recovering camera`, error);
+    recoverCamera(viewer);
+  };
 
   handler.setInputAction(
     (movement: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
@@ -90,11 +94,7 @@ export function installPicking(
         if (target?.kind === "pad") handlers.onPad(target.id);
         else if (target?.kind === "agency") handlers.onAgency(target.id);
       } catch (error) {
-        console.error(
-          "Globe click handler: scene.pick threw, recovering camera",
-          error,
-        );
-        recoverCamera(viewer);
+        recover("click: scene.pick threw", error);
       }
     },
     Cesium.ScreenSpaceEventType.LEFT_CLICK,
@@ -113,11 +113,7 @@ export function installPicking(
         // requestRenderMode nothing may render, so ask for one frame.
         viewer.scene.requestRender();
       } catch (error) {
-        console.error(
-          "Globe hover handler: scene.pickAsync threw, recovering camera",
-          error,
-        );
-        recoverCamera(viewer);
+        recover("hover: scene.pickAsync threw", error);
         return;
       }
 
@@ -130,11 +126,7 @@ export function installPicking(
           if (viewer.isDestroyed() || !hover.isCurrent(generation)) return;
 
           if (!cameraIsUsable(viewer)) {
-            console.error(
-              "Globe hover handler: pick failed on a degenerate camera, recovering",
-              error,
-            );
-            recoverCamera(viewer);
+            recover("hover: pick failed on a degenerate camera", error);
             hover.apply(null);
             return;
           }
@@ -144,11 +136,7 @@ export function installPicking(
           try {
             hover.apply(hoverTargetFromPick(viewer.scene.pick(position)));
           } catch (fallbackError) {
-            console.error(
-              "Globe hover handler: fallback pick threw, recovering camera",
-              fallbackError,
-            );
-            recoverCamera(viewer);
+            recover("hover: fallback pick threw", fallbackError);
           }
         });
     },

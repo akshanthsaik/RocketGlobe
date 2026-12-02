@@ -21,8 +21,7 @@ import { GlobeControls } from "./overlays/GlobeControls";
 import { GlobeStats } from "./overlays/GlobeStats";
 import { Legend } from "./overlays/Legend";
 import { NextLaunch } from "./overlays/NextLaunch";
-import { PadFocusCard } from "./overlays/PadFocusCard";
-import { PadInsetView } from "./overlays/PadInsetView";
+import { PadFocusCard, PadInsetView } from "./overlays/PadInsetView";
 import { useGlobeViewer } from "./viewer/useGlobeViewer";
 import "./Globe.css";
 
@@ -221,13 +220,7 @@ export function Globe() {
         <Legend mode={globeMode} />
 
         <div className="globe-corner-bottom-right">
-          {/* Shown during a flight, in the slot the inset takes on arrival. */}
-          {focusCard && (
-            <PadFocusCard
-              padName={focusCard.padName}
-              agencyName={focusCard.agencyName}
-            />
-          )}
+          {focusCard && <PadFocusCard {...focusCard} />}
           {showInset && (
             <PadInsetView
               pad={insetPad}

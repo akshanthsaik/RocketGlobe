@@ -23,14 +23,11 @@ export function SidebarContent() {
   );
   const selection = useAppStore((s) => s.selection);
 
-  if (view.type === "launch-list") {
-    const { ListView } = moduleFor("launch");
-    return <ListView />;
+  if (view.type === "detail") {
+    const item = selection[view.kind];
+    if (item) return <Detail kind={view.kind} item={item} />;
   }
 
-  const item = selection[view.kind];
-  if (item) return <Detail kind={view.kind} item={item} />;
-
-  const { ListView } = moduleFor(view.kind);
+  const { ListView } = moduleFor(view.type === "detail" ? view.kind : "launch");
   return <ListView />;
 }

@@ -47,8 +47,7 @@ class FakeLL2:
         return [r.params for r in self.requests if r.endpoint == endpoint]
 
     def client(self, **overrides: Any) -> LL2Client:
-        options = {"base_url": BASE_URL, "min_request_interval": 0, "base_backoff": 0, "max_backoff": 0, **overrides}
-        client = LL2Client(**options)
+        client = LL2Client(base_url=BASE_URL, **overrides)
         client.client = httpx.AsyncClient(transport=httpx.MockTransport(self._handle), headers=client.client.headers)
         return client
 

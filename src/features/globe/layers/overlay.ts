@@ -1,17 +1,9 @@
 import * as Cesium from "cesium";
 import type { Pad } from "../../../api/types";
-import { MARKER_HEIGHT_METRES } from "./markers";
-
-interface Highlight {
-  id: string;
-  pixelSize: number;
-  alpha: number;
-  outlineAlpha: number;
-  outlineWidth: number;
-}
+import { markerPosition } from "./markers";
 
 /** The selected launch's pad. */
-const SELECTED: Highlight = {
+const SELECTED = {
   id: "highlight",
   pixelSize: 22,
   alpha: 0.95,
@@ -20,7 +12,7 @@ const SELECTED: Highlight = {
 };
 
 /** The launch the timeline currently sits on. */
-const TIMELINE: Highlight = {
+const TIMELINE: typeof SELECTED = {
   id: "timeline-current",
   pixelSize: 16,
   alpha: 0.8,
@@ -30,8 +22,8 @@ const TIMELINE: Highlight = {
 
 function setHighlight(
   overlay: Cesium.CustomDataSource,
-  highlight: Highlight,
-  pad: Pad | null | undefined,
+  highlight: typeof SELECTED,
+  pad: Pad | null,
 ) {
   const existing = overlay.entities.getById(highlight.id);
   if (!pad) {
@@ -40,13 +32,7 @@ function setHighlight(
   }
 
   const entity = existing ?? overlay.entities.add({ id: highlight.id });
-  entity.position = new Cesium.ConstantPositionProperty(
-    Cesium.Cartesian3.fromDegrees(
-      pad.longitude,
-      pad.latitude,
-      MARKER_HEIGHT_METRES,
-    ),
-  );
+  entity.position = markerPosition(pad.latitude, pad.longitude);
   entity.point = new Cesium.PointGraphics({
     pixelSize: highlight.pixelSize,
     color: Cesium.Color.WHITE.withAlpha(highlight.alpha),

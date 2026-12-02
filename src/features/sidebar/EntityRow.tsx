@@ -2,10 +2,9 @@ import type { ReactNode } from "react";
 import { Pressable } from "../../ui/Pressable";
 import "./EntityRow.css";
 
-interface EntityRowProps {
+/** What one entity kind puts in its list rows. */
+export interface EntityRowContent {
   name: string;
-  launchCount: number;
-  onOpen: () => void;
   /** A square thumbnail column, e.g. an agency logo. */
   media?: ReactNode;
   /**
@@ -14,6 +13,11 @@ interface EntityRowProps {
    */
   badge?: ReactNode;
   sub?: string | null;
+}
+
+interface EntityRowProps extends EntityRowContent {
+  launchCount: number;
+  onOpen: () => void;
 }
 
 export function EntityRow({

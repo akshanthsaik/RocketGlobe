@@ -9,6 +9,7 @@ import {
 import { useAppStore } from "../../store";
 import { Icon } from "../../ui/Icon";
 import { YearHistogram } from "../../ui/YearHistogram";
+import "../../ui/ChipGroup.css";
 import "./Timeline.css";
 
 const TIMELINE_SPEEDS = [1, 2] as const;
@@ -57,17 +58,6 @@ export function Timeline() {
   // Axis label only; YearHistogram scales its own bars.
   const peakYear = useMemo(() => peakLaunchYearCount(histogram), [histogram]);
 
-  const getProgress = useCallback(() => {
-    if (!timelineRange || !timelineDate) return 0;
-
-    const [startDate, endDate] = timelineRange;
-    const totalMs = endDate.getTime() - startDate.getTime();
-    if (totalMs <= 0) return 0;
-    const currentMs = timelineDate.getTime() - startDate.getTime();
-
-    return Math.max(0, Math.min(100, (currentMs / totalMs) * 100));
-  }, [timelineRange, timelineDate]);
-
   const updateTimelineFromPosition = useCallback(
     (clientX: number) => {
       if (!scrubberRef.current || !timelineRange) return;
@@ -92,29 +82,17 @@ export function Timeline() {
     updateTimelineFromPosition(e.clientX);
   };
 
-  const handleScrubberMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isDragging) return;
-      updateTimelineFromPosition(e.clientX);
-    },
-    [isDragging, updateTimelineFromPosition],
-  );
-
-  const handleScrubberMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
   useEffect(() => {
-    if (isDragging) {
-      window.addEventListener("mousemove", handleScrubberMouseMove);
-      window.addEventListener("mouseup", handleScrubberMouseUp);
-    }
-
+    if (!isDragging) return;
+    const onMove = (e: MouseEvent) => updateTimelineFromPosition(e.clientX);
+    const onUp = () => setIsDragging(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
     return () => {
-      window.removeEventListener("mousemove", handleScrubberMouseMove);
-      window.removeEventListener("mouseup", handleScrubberMouseUp);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
     };
-  }, [isDragging, handleScrubberMouseMove, handleScrubberMouseUp]);
+  }, [isDragging, updateTimelineFromPosition]);
 
   const timelineLaunches = useMemo(
     () => getTimelineLaunches(launches),
@@ -128,20 +106,16 @@ export function Timeline() {
     );
   }, [timelineDate, timelineLaunches]);
 
-  const launchInfo = useMemo(() => {
-    if (visibleLaunches.length === 0) return null;
-    const currentLaunch = visibleLaunches[visibleLaunches.length - 1];
-    return {
-      launch: currentLaunch,
-      count: visibleLaunches.length,
-      total: timelineLaunches.length,
-    };
-  }, [visibleLaunches, timelineLaunches.length]);
-
   if (!timelineRange) return null;
 
   const [startDate, endDate] = timelineRange;
-  const progress = getProgress();
+  const totalMs = endDate.getTime() - startDate.getTime();
+  const elapsedMs = (timelineDate?.getTime() ?? 0) - startDate.getTime();
+  const progress =
+    timelineDate && totalMs > 0
+      ? Math.max(0, Math.min(100, (elapsedMs / totalMs) * 100))
+      : 0;
+  const currentLaunch = visibleLaunches.at(-1);
   const currentYear = timelineDate?.getFullYear() ?? startDate.getFullYear();
   // The year is the display numeral, so the position line drops it.
   const scrubDate = timelineDate
@@ -160,15 +134,15 @@ export function Timeline() {
         <div className="timeline-era">{eraFor(currentYear)}</div>
         <div className="timeline-year">{currentYear}</div>
         <div className="timeline-launch">
-          {launchInfo ? launchInfo.launch.name : "No launch yet"}
+          {currentLaunch ? currentLaunch.name : "No launch yet"}
         </div>
         <div className="timeline-position">
           {scrubDate && `${scrubDate.day} ${scrubDate.month}`}
-          {launchInfo && (
+          {currentLaunch && (
             <>
               {" · "}
-              {launchInfo.count.toLocaleString()} /{" "}
-              {launchInfo.total.toLocaleString()}
+              {visibleLaunches.length.toLocaleString()} /{" "}
+              {timelineLaunches.length.toLocaleString()}
             </>
           )}
         </div>
@@ -263,12 +237,12 @@ export function Timeline() {
 
         <div>
           <span className="speed-label">Speed</span>
-          <div className="speed-options">
+          <div className="filter-chips">
             {TIMELINE_SPEEDS.map((speed) => (
               <button
                 key={speed}
                 type="button"
-                className={`speed-btn ${timelineSpeed === speed ? "active" : ""}`}
+                className={`filter-chip ${timelineSpeed === speed ? "active" : ""}`}
                 onClick={() => setTimelineSpeed(speed)}
                 aria-pressed={timelineSpeed === speed}
               >

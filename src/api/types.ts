@@ -2,7 +2,6 @@
 
 export interface Agency {
   id: number;
-  ll2_id?: number | null;
   name: string;
   abbrev?: string | null;
   type?: string | null;
@@ -16,7 +15,6 @@ export interface Agency {
 
 export interface Pad {
   id: number;
-  ll2_id?: number | null;
   name: string;
   latitude: number;
   longitude: number;
@@ -27,7 +25,6 @@ export interface Pad {
 
 export interface Rocket {
   id: number;
-  ll2_id?: number | null;
   name: string;
   family?: string | null;
   variant?: string | null;
@@ -46,11 +43,9 @@ export interface Rocket {
 
 export interface Launch {
   id: number;
-  ll2_id?: string | null;
   name: string;
   /** LL2 display name, e.g. "Launch Successful". */
   status?: string | null;
-  status_id?: number | null;
   /** LL2 abbreviation, e.g. "Success" or "TBD": the stable identifier. */
   status_abbrev?: string | null;
   net?: string | null;
@@ -76,17 +71,10 @@ export const SYNC_STAGES = ["launches", "agencies", "pads", "rockets"] as const;
 
 export type SyncStage = (typeof SYNC_STAGES)[number];
 
-type SyncRunStatus =
-  | "queued"
-  | "running"
-  | "success"
-  | "partial"
-  | "failed"
-  | "blocked";
-
 export interface SyncRun {
   run_id: string;
-  status: SyncRunStatus | string;
+  /** "queued", "running", "success", "partial", "failed" or "blocked". */
+  status: string;
   is_active: boolean;
   current_resource: string | null;
   progress_done: number | null;

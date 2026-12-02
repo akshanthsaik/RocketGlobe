@@ -57,18 +57,9 @@ export const createDataSlice: StateCreator<AppState, [], [], DataSlice> = (
         // Static collections first: every launch resolves against them, and
         // the globe can place markers before launch history arrives.
         const [pads, agencies, rockets] = await Promise.all([
-          fetchAllPages(
-            (skip, limit) => api.getPads({ skip, limit }),
-            STATIC_PAGE_SIZE,
-          ),
-          fetchAllPages(
-            (skip, limit) => api.getAgencies({ skip, limit }),
-            STATIC_PAGE_SIZE,
-          ),
-          fetchAllPages(
-            (skip, limit) => api.getRockets({ skip, limit }),
-            STATIC_PAGE_SIZE,
-          ),
+          fetchAllPages(api.getPads, STATIC_PAGE_SIZE),
+          fetchAllPages(api.getAgencies, STATIC_PAGE_SIZE),
+          fetchAllPages(api.getRockets, STATIC_PAGE_SIZE),
         ]);
 
         set({
@@ -81,17 +72,13 @@ export const createDataSlice: StateCreator<AppState, [], [], DataSlice> = (
         });
 
         // Loading ends with the first launch page; the rest stream in behind it.
-        await fetchAllPages(
-          (skip, limit) => api.getLaunches({ skip, limit }),
-          LAUNCH_PAGE_SIZE,
-          (soFar) => {
-            set({
-              launches: [...soFar],
-              timelineRange: computeTimelineRange(soFar),
-              isLoading: false,
-            });
-          },
-        );
+        await fetchAllPages(api.getLaunches, LAUNCH_PAGE_SIZE, (soFar) => {
+          set({
+            launches: [...soFar],
+            timelineRange: computeTimelineRange(soFar),
+            isLoading: false,
+          });
+        });
 
         set({ isLoading: false, lastRefresh: new Date() });
       } catch (error) {

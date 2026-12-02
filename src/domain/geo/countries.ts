@@ -72,13 +72,10 @@ const ALPHA3_TO_ALPHA2: Record<string, string> = {
 export function normalizeCountryCode(
   countryCode?: string | null,
 ): string | null {
-  if (!countryCode) return null;
-  const cleaned = countryCode.trim().toUpperCase();
-  const alphaOnly = cleaned.replace(/[^A-Z]/g, "");
-  if (!alphaOnly) return null;
+  const alphaOnly = countryCode?.toUpperCase().replace(/[^A-Z]/g, "");
   if (alphaOnly === "UK") return "GB";
-  if (alphaOnly.length === 2) return alphaOnly;
-  if (alphaOnly.length === 3) return ALPHA3_TO_ALPHA2[alphaOnly] || null;
+  if (alphaOnly?.length === 2) return alphaOnly;
+  if (alphaOnly?.length === 3) return ALPHA3_TO_ALPHA2[alphaOnly] || null;
   return null;
 }
 
@@ -86,8 +83,5 @@ export function normalizeCountryCode(
  * The alpha-2 code as text. Flag emoji are deliberately not used: Windows
  * ships no flag glyphs, so they render as two boxed letters.
  */
-export function getCountryLabel(countryCode?: string | null): string {
-  const normalized = normalizeCountryCode(countryCode);
-  if (!normalized || normalized.length !== 2) return DEFAULT_COUNTRY_LABEL;
-  return normalized;
-}
+export const getCountryLabel = (countryCode?: string | null): string =>
+  normalizeCountryCode(countryCode) ?? DEFAULT_COUNTRY_LABEL;

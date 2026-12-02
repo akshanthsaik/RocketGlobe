@@ -71,17 +71,6 @@ export function createViewer(container: HTMLElement): Cesium.Viewer {
   return viewer;
 }
 
-/**
- * The limb glow: Cesium's sky atmosphere, turned from its default blue to the
- * warm orange of the space gradient behind it, mostly desaturated and dimmed so it
- * reads as an edge rather than as sky. Without lighting it is lit evenly. The
- * hue shift is a fraction of a full turn: Cesium's blue (~210°) round to orange
- * (~20°).
- */
-const ATMOSPHERE_HUE_SHIFT = 0.47;
-const ATMOSPHERE_SATURATION_SHIFT = -0.6;
-const ATMOSPHERE_BRIGHTNESS_SHIFT = -0.55;
-
 function configureScene(scene: Cesium.Scene) {
   // The globe carries the water tone; land polygons are filled on top.
   scene.globe.baseColor = Cesium.Color.fromCssColorString(PALETTE.water);
@@ -90,11 +79,14 @@ function configureScene(scene: Cesium.Scene) {
 
   scene.globe.enableLighting = false;
   scene.globe.showGroundAtmosphere = false;
+  // The limb glow: Cesium's blue sky atmosphere turned to the space gradient's
+  // warm orange (hue is a fraction of a turn, ~210° round to ~20°), then
+  // desaturated and dimmed so it reads as an edge rather than as sky.
   if (scene.skyAtmosphere) {
     scene.skyAtmosphere.show = true;
-    scene.skyAtmosphere.hueShift = ATMOSPHERE_HUE_SHIFT;
-    scene.skyAtmosphere.saturationShift = ATMOSPHERE_SATURATION_SHIFT;
-    scene.skyAtmosphere.brightnessShift = ATMOSPHERE_BRIGHTNESS_SHIFT;
+    scene.skyAtmosphere.hueShift = 0.47;
+    scene.skyAtmosphere.saturationShift = -0.6;
+    scene.skyAtmosphere.brightnessShift = -0.55;
   }
   if (scene.skyBox) scene.skyBox.show = false;
   if (scene.sun) scene.sun.show = false;

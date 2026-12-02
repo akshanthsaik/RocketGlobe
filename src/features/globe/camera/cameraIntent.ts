@@ -30,15 +30,13 @@ export type CameraIntent =
 /** The four things that can independently ask for the camera. */
 export type FocusSource = "launch" | "pad" | "rocket" | "timeline";
 
-const FOCUS_SOURCES: readonly FocusSource[] = [
+/** Order used until something is selected; recency reorders it thereafter. */
+export const DEFAULT_FOCUS_PRIORITY: readonly FocusSource[] = [
   "launch",
   "pad",
   "rocket",
   "timeline",
 ];
-
-/** Order used until something is selected; recency reorders it thereafter. */
-export const DEFAULT_FOCUS_PRIORITY: readonly FocusSource[] = FOCUS_SOURCES;
 
 /** What each source resolves to right now; null where that source is idle. */
 export type CameraCandidates = Record<FocusSource, PadTarget | null>;
@@ -56,24 +54,15 @@ export interface CameraCandidateInput {
   agencyById: Map<number, Agency>;
 }
 
-function targetForLaunch(
-  launch: Launch | null | undefined,
-  padById: Map<number, Pad>,
-  agencyById: Map<number, Agency>,
+function padTarget(
+  pad: Pad | null | undefined,
+  agencyName: string | null = null,
 ): PadTarget | null {
-  if (!launch?.pad_id) return null;
-  const pad = padById.get(launch.pad_id);
-  if (!pad) return null;
-
-  const agency = launch.agency_id
-    ? agencyById.get(launch.agency_id)
-    : undefined;
-  return {
-    padId: pad.id,
-    padName: pad.name,
-    agencyName: agency?.name ?? null,
-  };
+  return pad ? { padId: pad.id, padName: pad.name, agencyName } : null;
 }
+
+const padOf = (launch: Launch | null | undefined, padById: Map<number, Pad>) =>
+  launch?.pad_id ? padById.get(launch.pad_id) : undefined;
 
 /**
  * The pad a rocket has flown from most.
@@ -110,17 +99,13 @@ export function mostUsedPadIdForRocket(
 export function resolveCameraCandidates(
   input: CameraCandidateInput,
 ): CameraCandidates {
-  const { padById, agencyById } = input;
+  const { selectedLaunch, padById } = input;
 
-  const launch = targetForLaunch(input.selectedLaunch, padById, agencyById);
-
-  const pad = input.selectedPad
-    ? {
-        padId: input.selectedPad.id,
-        padName: input.selectedPad.name,
-        agencyName: null,
-      }
-    : null;
+  const agencyId = selectedLaunch?.agency_id;
+  const launch = padTarget(
+    padOf(selectedLaunch, padById),
+    agencyId ? (input.agencyById.get(agencyId)?.name ?? null) : null,
+  );
 
   // Rocket and timeline are gated on their own mode: a rocket selected from a
   // launch's detail view, which does not change mode, must not yank the camera
@@ -131,30 +116,17 @@ export function resolveCameraCandidates(
       input.launches,
       input.selectedRocket.id,
     );
-    const resolved = padId === null ? undefined : padById.get(padId);
-    if (resolved) {
-      rocket = {
-        padId: resolved.id,
-        padName: resolved.name,
-        agencyName: null,
-      };
-    }
+    rocket = padTarget(padId === null ? undefined : padById.get(padId));
   }
 
-  let timeline: PadTarget | null = null;
-  if (
-    input.globeMode === "launches" &&
-    input.timelineEnabled &&
-    input.timelineLaunches.length > 0
-  ) {
-    const current = input.timelineLaunches[input.timelineLaunches.length - 1];
-    const resolved = targetForLaunch(current, padById, agencyById);
-    // Scrubbing moves the camera without touching `selectedLaunch`, so the
-    // timeline needs a candidate of its own.
-    if (resolved) timeline = { ...resolved, agencyName: null };
-  }
+  // Scrubbing moves the camera without touching `selectedLaunch`, so the
+  // timeline needs a candidate of its own.
+  const timeline =
+    input.globeMode === "launches" && input.timelineEnabled
+      ? padTarget(padOf(input.timelineLaunches.at(-1), padById))
+      : null;
 
-  return { launch, pad, rocket, timeline };
+  return { launch, pad: padTarget(input.selectedPad), rocket, timeline };
 }
 
 function padTargetsEqual(a: PadTarget | null, b: PadTarget | null): boolean {
@@ -190,7 +162,7 @@ export function nextFocusPriority(
 ): FocusSource[] {
   if (!previous) return [...priority];
 
-  const changed = FOCUS_SOURCES.filter(
+  const changed = DEFAULT_FOCUS_PRIORITY.filter(
     (source) =>
       current[source] !== null &&
       !padTargetsEqual(previous[source], current[source]),

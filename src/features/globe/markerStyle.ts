@@ -17,31 +17,18 @@ export interface MarkerStyle {
   outlineWidth: number;
 }
 
-/** Outline for the never-flown tier, which has no fill to sit against. */
-const UNFILLED_OUTLINE = PALETTE.outlineUnfilled;
-/** Outline for filled tiers: the water tone, so markers read as cut out of it. */
-const FILLED_OUTLINE = PALETTE.water;
-
 export function padMarkerStyle(launchCount: number): MarkerStyle {
   const tier = tierFor(launchCount);
-
-  if (tier.fill === null) {
-    return {
-      pixelSize: tier.size,
-      fill: null,
-      fillAlpha: 0,
-      outline: UNFILLED_OUTLINE,
-      outlineAlpha: 0.9,
-      outlineWidth: 2,
-    };
-  }
+  const filled = tier.fill !== null;
 
   return {
     pixelSize: tier.size,
     fill: tier.fill,
-    fillAlpha: 0.95,
-    outline: FILLED_OUTLINE,
-    outlineAlpha: 0.85,
+    fillAlpha: filled ? 0.95 : 0,
+    // Filled tiers are outlined in the water tone, so they read as cut out of
+    // it; the never-flown tier has no fill, so its outline is all there is.
+    outline: filled ? PALETTE.water : PALETTE.outlineUnfilled,
+    outlineAlpha: filled ? 0.85 : 0.9,
     outlineWidth: 2,
   };
 }
@@ -62,18 +49,14 @@ export const AGENCY_MARKER_STYLE: MarkerStyle = {
 
 /** Added to the base diameter on hover. */
 const HOVER_SIZE_BONUS = 6;
-/**
- * White rather than the accent, which means selection, not hover. White also
- * reads on the unfilled tier; on the near-white loudest tier the size bonus
- * carries the hover.
- */
-const HOVER_OUTLINE = PALETTE.white;
 
 export function hoveredMarkerStyle(base: MarkerStyle): MarkerStyle {
   return {
     ...base,
     pixelSize: base.pixelSize + HOVER_SIZE_BONUS,
-    outline: HOVER_OUTLINE,
+    // White, not the accent, which means selection. The size bonus carries
+    // the hover on the near-white loudest tier.
+    outline: PALETTE.white,
     outlineAlpha: 1,
     outlineWidth: 3,
   };

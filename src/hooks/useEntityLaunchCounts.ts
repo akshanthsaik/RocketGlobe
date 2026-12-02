@@ -1,18 +1,13 @@
 import { useMemo } from "react";
 import type { Launch, LaunchForeignKey } from "../api/types";
+import { countLaunchesBy } from "../domain/launches/filters";
 
 /** Number of launches per entity id, keyed by one of Launch's foreign keys. */
-export function useEntityLaunchCounts(
+export const useEntityLaunchCounts = (
   launches: Launch[],
   key: LaunchForeignKey,
-): Map<number, number> {
-  return useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const launch of launches) {
-      const id = launch[key];
-      if (id == null) continue;
-      counts.set(id, (counts.get(id) || 0) + 1);
-    }
-    return counts;
-  }, [launches, key]);
-}
+): Map<number, number> =>
+  useMemo(
+    () => countLaunchesBy(launches, (launch) => launch[key]),
+    [launches, key],
+  );

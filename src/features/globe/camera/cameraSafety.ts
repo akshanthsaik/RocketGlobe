@@ -32,31 +32,17 @@ export function recoverCamera(viewer: Cesium.Viewer) {
   const camera = viewer.camera;
   camera.cancelFlight();
 
-  const enuFrame = Cesium.Transforms.eastNorthUpToFixedFrame(
+  const enu = Cesium.Transforms.eastNorthUpToFixedFrame(
     DEFAULT_CAMERA_DESTINATION,
     viewer.scene.globe.ellipsoid,
   );
-  const east = Cesium.Matrix4.getColumn(enuFrame, 0, new Cesium.Cartesian4());
-  const north = Cesium.Matrix4.getColumn(enuFrame, 1, new Cesium.Cartesian4());
-  const localUp = Cesium.Matrix4.getColumn(
-    enuFrame,
-    2,
-    new Cesium.Cartesian4(),
-  );
+  const { UNIT_X, UNIT_Y, UNIT_Z } = Cesium.Cartesian3;
 
   Cesium.Cartesian3.clone(DEFAULT_CAMERA_DESTINATION, camera.position);
-  Cesium.Cartesian3.negate(
-    new Cesium.Cartesian3(localUp.x, localUp.y, localUp.z),
-    camera.direction,
-  );
-  Cesium.Cartesian3.clone(
-    new Cesium.Cartesian3(north.x, north.y, north.z),
-    camera.up,
-  );
-  Cesium.Cartesian3.clone(
-    new Cesium.Cartesian3(east.x, east.y, east.z),
-    camera.right,
-  );
+  Cesium.Matrix4.multiplyByPointAsVector(enu, UNIT_X, camera.right);
+  Cesium.Matrix4.multiplyByPointAsVector(enu, UNIT_Y, camera.up);
+  Cesium.Matrix4.multiplyByPointAsVector(enu, UNIT_Z, camera.direction);
+  Cesium.Cartesian3.negate(camera.direction, camera.direction);
 
   // Writing fields directly triggers no repaint in requestRenderMode.
   viewer.scene.requestRender();

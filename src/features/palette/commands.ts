@@ -76,8 +76,7 @@ const commandById = new Map(COMMANDS.map((command) => [command.id, command]));
 /** Every command for an empty query, else those matching it, best first. */
 export function matchCommands(query: string): PaletteCommand[] {
   if (!query.trim()) return [...COMMANDS];
-  return searchIndex(commandIndex, query, COMMANDS.length).flatMap((hit) => {
-    const command = commandById.get(hit.doc.key);
-    return command ? [command] : [];
-  });
+  return searchIndex(commandIndex, query, COMMANDS.length).flatMap(
+    (hit) => commandById.get(hit.doc.key) ?? [],
+  );
 }

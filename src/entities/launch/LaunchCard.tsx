@@ -1,30 +1,23 @@
-import type { Agency, Launch, Pad, Rocket } from "../../api/types";
+import type { Launch } from "../../api/types";
 import { formatDateParts } from "../../domain/format";
 import { isDateFixed } from "../../domain/launches/chip";
 import { splitLaunchName } from "../../domain/launches/name";
+import { useAppStore } from "../../store";
+import { useLaunchRecords } from "../../store/selectors";
 import { Pressable } from "../../ui/Pressable";
 import { StatusChip } from "./StatusChip";
 import "./LaunchCard.css";
 
-interface LaunchCardProps {
-  launch: Launch;
-  onClick: () => void;
-  /** Related records, resolved by the caller from the store indexes. */
-  rocket?: Rocket;
-  agency?: Agency;
-  pad?: Pad;
-  selected?: boolean;
-}
-
 /** One manifest row: the date column, then mission, meta line and status. */
 export function LaunchCard({
   launch,
-  onClick,
-  rocket,
-  agency,
-  pad,
   selected = false,
-}: LaunchCardProps) {
+}: {
+  launch: Launch;
+  selected?: boolean;
+}) {
+  const selectLaunch = useAppStore((s) => s.selectLaunch);
+  const { rocket, agency, pad } = useLaunchRecords(launch);
   const { vehicle, mission } = splitLaunchName(launch.name);
   const date = formatDateParts(launch.net);
   const dateFixed = isDateFixed(launch);
@@ -40,7 +33,7 @@ export function LaunchCard({
   return (
     <Pressable
       className={`launch-row${selected ? " selected" : ""}`}
-      onPress={onClick}
+      onPress={() => selectLaunch(launch)}
       label={`Open launch ${launch.name}`}
     >
       {date ? (

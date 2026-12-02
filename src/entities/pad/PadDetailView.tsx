@@ -5,27 +5,16 @@ import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { EntityLaunches } from "../../features/sidebar/detail/EntityLaunches";
 import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
-import { StatRow } from "../../features/sidebar/detail/StatRow";
-import { useEntityLaunches } from "../../hooks/useEntityLaunches";
-import { useAppStore } from "../../store";
+import { useEntityLaunches } from "../../features/sidebar/detail/useEntityLaunches";
 
 export function PadDetailView({ item: pad }: { item: Pad }) {
-  const allLaunches = useAppStore((s) => s.launches);
-  const { launches, upcomingLaunches, pastLaunches } = useEntityLaunches(
-    allLaunches,
-    pad.id,
-    "pad_id",
-  );
+  const launches = useEntityLaunches("pad_id", pad.id);
 
   const facts = presentFacts([
-    { k: "Coordinates", v: formatCoordinates(pad.latitude, pad.longitude) },
-    pad.country_code
-      ? { k: "Country", v: getCountryLabel(pad.country_code) }
-      : null,
+    ["Coordinates", formatCoordinates(pad.latitude, pad.longitude)],
+    ["Country", pad.country_code && getCountryLabel(pad.country_code)],
     // The feed's lifetime total, which can exceed what the local copy holds.
-    pad.total_launch_count != null
-      ? { k: "Lifetime flights", v: String(pad.total_launch_count) }
-      : null,
+    ["Lifetime flights", String(pad.total_launch_count)],
   ]);
 
   return (
@@ -49,18 +38,13 @@ export function PadDetailView({ item: pad }: { item: Pad }) {
         )}
       </section>
 
-      <StatRow
-        stats={[
-          { label: "In database", value: launches.length },
-          { label: "Upcoming", value: upcomingLaunches.length },
-          { label: "Flown", value: pastLaunches.length },
-        ]}
-      />
-
       <EntityLaunches
-        upcoming={upcomingLaunches}
-        past={pastLaunches}
-        total={launches.length}
+        launches={launches}
+        stats={[
+          ["In database", launches.all.length],
+          ["Upcoming", launches.upcoming.length],
+          ["Flown", launches.past.length],
+        ]}
         empty="No launches from this pad on record."
       />
     </DetailLayout>

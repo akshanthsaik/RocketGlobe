@@ -10,9 +10,10 @@ import { splitLaunchName } from "../../domain/launches/name";
 import { DetailLayout } from "../../features/sidebar/detail/DetailLayout";
 import { FactList } from "../../features/sidebar/detail/FactList";
 import { presentFacts } from "../../features/sidebar/detail/facts";
+import { RelatedLink } from "../../features/sidebar/detail/RelatedLink";
 import { ViewSection } from "../../features/sidebar/detail/ViewSection";
 import { useAppStore } from "../../store";
-import { RelatedLink } from "../../ui/RelatedLink";
+import { useLaunchRecords } from "../../store/selectors";
 import "./LaunchDetail.css";
 import { StatusChip } from "./StatusChip";
 
@@ -26,16 +27,8 @@ function describeWindow(launch: Launch): string | null {
 }
 
 export function LaunchDetailView({ item: launch }: { item: Launch }) {
-  const padById = useAppStore((s) => s.padById);
-  const rocketById = useAppStore((s) => s.rocketById);
-  const agencyById = useAppStore((s) => s.agencyById);
   const navigateTo = useAppStore((s) => s.navigateTo);
-
-  const pad = launch.pad_id != null ? padById.get(launch.pad_id) : undefined;
-  const rocket =
-    launch.rocket_id != null ? rocketById.get(launch.rocket_id) : undefined;
-  const agency =
-    launch.agency_id != null ? agencyById.get(launch.agency_id) : undefined;
+  const { pad, rocket, agency } = useLaunchRecords(launch);
 
   const { vehicle, mission } = splitLaunchName(launch.name);
   const date = formatDateParts(launch.net);
@@ -43,14 +36,14 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
   const windowNote = describeWindow(launch);
 
   const missionFacts = presentFacts([
-    launch.mission_name && launch.mission_name !== mission
-      ? { k: "Mission", v: launch.mission_name }
-      : null,
-    launch.mission_type ? { k: "Type", v: launch.mission_type } : null,
-    launch.orbit ? { k: "Orbit", v: launch.orbit } : null,
-    launch.webcast_live != null
-      ? { k: "Webcast", v: launch.webcast_live ? "Live" : "Not live" }
-      : null,
+    ["Mission", launch.mission_name !== mission && launch.mission_name],
+    ["Type", launch.mission_type],
+    ["Orbit", launch.orbit],
+    [
+      "Webcast",
+      launch.webcast_live != null &&
+        (launch.webcast_live ? "Live" : "Not live"),
+    ],
   ]);
 
   return (
@@ -73,7 +66,7 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
         {date ? (
           <>
             <div className="view-kicker">No earlier than</div>
-            <div className="net-stamp">
+            <div className="view-numeral">
               {dateFixed
                 ? `${date.day} ${date.month} ${date.year}`
                 : `${date.month} ${date.year}`}
@@ -83,7 +76,7 @@ export function LaunchDetailView({ item: launch }: { item: Launch }) {
             )}
           </>
         ) : (
-          <div className="net-stamp">No date</div>
+          <div className="view-numeral">No date</div>
         )}
         {windowNote && <div className="net-note">{windowNote}</div>}
       </div>

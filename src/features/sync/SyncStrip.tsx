@@ -1,18 +1,9 @@
-import { useMemo } from "react";
 import type { SyncRun } from "../../api/types";
 import { deriveStages } from "../../domain/sync/stages";
 import "./SyncStrip.css";
 
-interface SyncStripProps {
-  run: SyncRun;
-}
-
-export function SyncStrip({ run }: SyncStripProps) {
-  const stages = useMemo(() => deriveStages(run), [run]);
-
+export function SyncStrip({ run }: { run: SyncRun }) {
   const queued = run.status === "queued";
-  const heading = queued ? "Starting sync" : "Syncing from Launch Library 2";
-
   const note =
     run.message ??
     (queued
@@ -25,11 +16,13 @@ export function SyncStrip({ run }: SyncStripProps) {
         <div className="sync-strip-kicker">
           {queued ? "Queued" : "In progress"}
         </div>
-        <div className="sync-strip-title">{heading}</div>
+        <div className="sync-strip-title">
+          {queued ? "Starting sync" : "Syncing from Launch Library 2"}
+        </div>
       </div>
 
       <ol className="sync-strip-stages">
-        {stages.map((stage) => (
+        {deriveStages(run).map((stage) => (
           <li
             key={stage.name}
             className={`sync-stage sync-stage-${stage.state}`}

@@ -43,7 +43,7 @@ export function computeAgencyPositions(
   const positions: AgencyPosition[] = [];
   for (const agency of agencies) {
     const entry = sums.get(agency.id);
-    if (!entry || entry.padIds.size === 0) continue;
+    if (!entry) continue;
     positions.push({
       id: agency.id,
       name: agency.name,

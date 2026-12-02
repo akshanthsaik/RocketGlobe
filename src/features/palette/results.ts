@@ -7,7 +7,6 @@ import {
 import {
   buildSearchIndex,
   searchIndex,
-  type SearchDocument,
   type SearchIndex,
 } from "../../domain/search/search";
 import type { EntityByKind, EntityKind } from "../../entities/kinds";
@@ -16,43 +15,20 @@ import {
   moduleFor,
   type SearchContext,
 } from "../../entities/registry";
-import {
-  matchCommands,
-  type CommandSync,
-  type PaletteCommand,
-} from "./commands";
+import { useAppStore } from "../../store";
+import { matchCommands, type CommandSync } from "./commands";
 
 const PER_KIND_LIMIT = 5;
 const UPCOMING_LIMIT = 5;
 
-type EntityCollections = {
-  [K in EntityKind]: readonly EntityByKind[K][];
-};
-
-interface EntityEntry {
-  doc: SearchDocument;
-  kind: EntityKind;
-  id: number;
-}
-
-export interface EntitySearch {
-  indexes: Record<EntityKind, SearchIndex>;
-  entries: Map<string, EntityEntry>;
-  launches: readonly Launch[];
-}
-
-interface PaletteRow {
+export interface PaletteItem {
   key: string;
   title: string;
   subtitle?: string;
   kindLabel: string;
+  disabled?: boolean;
+  run: () => void;
 }
-
-export type PaletteItem = PaletteRow &
-  (
-    | { type: "command"; command: PaletteCommand; unavailable: string | null }
-    | { type: "entity"; kind: EntityKind; id: number }
-  );
 
 interface PaletteGroup {
   key: string;
@@ -60,56 +36,75 @@ interface PaletteGroup {
   items: PaletteItem[];
 }
 
+export interface EntitySearch {
+  indexes: Record<EntityKind, SearchIndex>;
+  items: Map<string, PaletteItem>;
+  launches: readonly Launch[];
+}
+
 const entityKey = (kind: EntityKind, id: number) => `${kind}:${id}`;
 
-function entriesFor<K extends EntityKind>(
+const group = (
+  key: string,
+  heading: string,
+  items: PaletteItem[],
+): PaletteGroup[] => (items.length > 0 ? [{ key, heading, items }] : []);
+
+/**
+ * Switches to the kind's mode, then opens the item. In that order, because
+ * setGlobeMode resets the sidebar stack the item is pushed onto.
+ */
+function openEntity(kind: EntityKind, id: number): void {
+  const state = useAppStore.getState();
+  state.setGlobeMode(moduleFor(kind).mode);
+  if (kind === "launch") {
+    const launch = state.launches.find((item) => item.id === id);
+    if (launch) state.selectLaunch(launch);
+  } else {
+    state.navigateTo(kind, id);
+  }
+}
+
+function indexKind<K extends EntityKind>(
   kind: K,
-  items: readonly EntityByKind[K][],
+  collection: readonly EntityByKind[K][],
   context: SearchContext,
-): EntityEntry[] {
-  const { document } = moduleFor(kind).search;
-  return items.map((item) => ({
-    kind,
-    id: item.id,
-    doc: { key: entityKey(kind, item.id), kind, ...document(item, context) },
-  }));
+  items: Map<string, PaletteItem>,
+): SearchIndex {
+  const { document, label } = moduleFor(kind).search;
+  const docs = collection.map((entity) => {
+    const doc = {
+      key: entityKey(kind, entity.id),
+      kind,
+      ...document(entity, context),
+    };
+    items.set(doc.key, {
+      key: doc.key,
+      title: doc.title,
+      subtitle: doc.subtitle || undefined,
+      kindLabel: label,
+      run: () => openEntity(kind, entity.id),
+    });
+    return doc;
+  });
+  return buildSearchIndex(docs);
 }
 
 /** One index per kind, so each kind's best five are found independently. */
 export function buildEntitySearch(
-  collections: EntityCollections,
+  collections: { [K in EntityKind]: readonly EntityByKind[K][] },
   context: SearchContext,
 ): EntitySearch {
-  const entries = new Map<string, EntityEntry>();
+  const items = new Map<string, PaletteItem>();
   const indexes = {} as Record<EntityKind, SearchIndex>;
   for (const kind of ENTITY_ORDER) {
-    const kindEntries = entriesFor(kind, collections[kind], context);
-    for (const entry of kindEntries) entries.set(entry.doc.key, entry);
-    indexes[kind] = buildSearchIndex(kindEntries.map((entry) => entry.doc));
+    indexes[kind] = indexKind(kind, collections[kind], context, items);
   }
-  return { indexes, entries, launches: collections.launch };
+  return { indexes, items, launches: collections.launch };
 }
 
-const entityItem = ({ doc, kind, id }: EntityEntry): PaletteItem => ({
-  type: "entity",
-  key: doc.key,
-  title: doc.title,
-  subtitle: doc.subtitle || undefined,
-  kindLabel: moduleFor(kind).search.label,
-  kind,
-  id,
-});
-
-function nextUpcoming(launches: readonly Launch[], nowMs: number): Launch[] {
-  return launches
-    .filter(
-      (launch) =>
-        launch.net &&
-        Date.parse(launch.net) >= nowMs &&
-        (isUpcomingLaunch(launch) || isDecidedLaunch(launch)),
-    )
-    .sort(byNetAsc)
-    .slice(0, UPCOMING_LIMIT);
+function lookup(search: EntitySearch, keys: string[]): PaletteItem[] {
+  return keys.flatMap((key) => search.items.get(key) ?? []);
 }
 
 /** Up to five hits per kind in header order; the next launches for an empty query. */
@@ -119,47 +114,53 @@ export function buildEntityGroups(
   nowMs: number,
 ): PaletteGroup[] {
   if (!query.trim()) {
-    const items = nextUpcoming(search.launches, nowMs).flatMap((launch) => {
-      const entry = search.entries.get(entityKey("launch", launch.id));
-      return entry ? [entityItem(entry)] : [];
-    });
-    return items.length > 0
-      ? [{ key: "upcoming", heading: "Upcoming launches", items }]
-      : [];
+    const upcoming = search.launches
+      .filter(
+        (launch) =>
+          launch.net &&
+          Date.parse(launch.net) >= nowMs &&
+          (isUpcomingLaunch(launch) || isDecidedLaunch(launch)),
+      )
+      .sort(byNetAsc)
+      .slice(0, UPCOMING_LIMIT);
+    return group(
+      "upcoming",
+      "Upcoming launches",
+      lookup(
+        search,
+        upcoming.map((launch) => entityKey("launch", launch.id)),
+      ),
+    );
   }
 
-  return ENTITY_ORDER.flatMap((kind) => {
-    const items = searchIndex(
-      search.indexes[kind],
-      query,
-      PER_KIND_LIMIT,
-    ).flatMap((hit) => {
-      const entry = search.entries.get(hit.doc.key);
-      return entry ? [entityItem(entry)] : [];
-    });
-    return items.length > 0
-      ? [{ key: kind, heading: moduleFor(kind).navLabel, items }]
-      : [];
-  });
+  return ENTITY_ORDER.flatMap((kind) =>
+    group(
+      kind,
+      moduleFor(kind).navLabel,
+      lookup(
+        search,
+        searchIndex(search.indexes[kind], query, PER_KIND_LIMIT).map(
+          (hit) => hit.doc.key,
+        ),
+      ),
+    ),
+  );
 }
 
-export function buildCommandGroup(
+export function buildCommandGroups(
   query: string,
   sync: CommandSync,
-): PaletteGroup | null {
+): PaletteGroup[] {
   const items = matchCommands(query).map((command): PaletteItem => {
     const unavailable = command.unavailable?.(sync) ?? null;
     return {
-      type: "command",
       key: `command:${command.id}`,
       title: command.label,
       subtitle: unavailable ?? undefined,
       kindLabel: "Command",
-      command,
-      unavailable,
+      disabled: unavailable !== null,
+      run: () => command.run(sync),
     };
   });
-  return items.length > 0
-    ? { key: "commands", heading: "Commands", items }
-    : null;
+  return group("commands", "Commands", items);
 }

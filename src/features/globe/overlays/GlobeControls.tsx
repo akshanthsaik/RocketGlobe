@@ -13,23 +13,21 @@ export function GlobeControls({ onResetView }: GlobeControlsProps) {
   const timelineEnabled = useAppStore((state) => state.timelineEnabled);
   const setTimelineEnabled = useAppStore((state) => state.setTimelineEnabled);
 
-  // Only launches mode plots the history the scrubber walks.
-  const showTimelineToggle = globeMode === "launches";
+  const timelineLabel = timelineEnabled ? "Hide timeline" : "Play history";
 
   return (
     <div className="globe-controls">
-      {showTimelineToggle && (
+      {/* Only launches mode plots the history the scrubber walks. */}
+      {globeMode === "launches" && (
         <button
           type="button"
           className={`globe-control ${timelineEnabled ? "active" : ""}`}
           onClick={() => setTimelineEnabled(!timelineEnabled)}
           aria-pressed={timelineEnabled}
-          aria-label={timelineEnabled ? "Hide timeline" : "Play history"}
+          aria-label={timelineLabel}
         >
           <Icon name="history" size={14} weight="bold" aria-hidden="true" />
-          <span className="globe-control-label">
-            {timelineEnabled ? "Hide timeline" : "Play history"}
-          </span>
+          <span className="globe-control-label">{timelineLabel}</span>
         </button>
       )}
 

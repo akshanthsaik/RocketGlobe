@@ -8,7 +8,7 @@ from app.services.ll2 import LL2BudgetExhausted, LL2RateLimitError
 
 async def _fetch(client, **params):
     try:
-        return await client.get_agencies(params=params)
+        return await client.get_page("agencies", params)
     finally:
         await client.close()
 
@@ -24,9 +24,9 @@ def test_budget_stops_before_sending_and_throttle_is_free(ll2):
         client.max_requests = 1
         try:
             await client.get_throttle()
-            await client.get_agencies()
+            await client.get_page("agencies", {})
             with pytest.raises(LL2BudgetExhausted):
-                await client.get_pads()
+                await client.get_page("pads", {})
         finally:
             await client.close()
 

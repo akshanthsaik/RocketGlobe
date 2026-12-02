@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { UIEvent } from "react";
 
 /**
@@ -15,21 +15,17 @@ export function usePaginatedList<T>(items: T[], pageSize: number) {
 
   const visibleItems = items.slice(0, visibleCount);
   const canLoadMore = items.length > visibleCount;
+  const loadMore = () => setVisibleCount((prev) => prev + pageSize);
 
-  const loadMore = useCallback(() => {
-    setVisibleCount((prev) => Math.min(prev + pageSize, items.length));
-  }, [pageSize, items.length]);
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    if (
+      canLoadMore &&
+      target.scrollHeight - target.scrollTop - target.clientHeight < 200
+    ) {
+      loadMore();
+    }
+  };
 
-  const onScroll = useCallback(
-    (event: UIEvent<HTMLDivElement>) => {
-      if (!canLoadMore) return;
-      const target = event.currentTarget;
-      if (target.scrollHeight - target.scrollTop - target.clientHeight < 200) {
-        loadMore();
-      }
-    },
-    [canLoadMore, loadMore],
-  );
-
-  return { visibleItems, visibleCount, canLoadMore, loadMore, onScroll };
+  return { visibleItems, canLoadMore, loadMore, onScroll };
 }

@@ -1,26 +1,28 @@
-/** Long date and time with zone, e.g. "July 16, 1969 at 01:32 PM UTC". */
-export function formatDate(dateString?: string | null): string {
+function formatLocale(
+  dateString: string | null | undefined,
+  options: Intl.DateTimeFormatOptions,
+): string {
   if (!dateString) return "TBD";
-
-  try {
-    const date = new Date(dateString);
-
-    if (isNaN(date.getTime())) {
-      return "Invalid Date";
-    }
-
-    return date.toLocaleString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    });
-  } catch {
-    return "Invalid Date";
-  }
+  const date = new Date(dateString);
+  return isNaN(date.getTime())
+    ? "Invalid Date"
+    : date.toLocaleString("en-US", options);
 }
+
+/** Long date and time with zone, e.g. "July 16, 1969 at 01:32 PM UTC". */
+export const formatDate = (dateString?: string | null) =>
+  formatLocale(dateString, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+
+/** Date only, e.g. "Jul 16, 1969". */
+export const formatDateShort = (dateString?: string | null) =>
+  formatLocale(dateString, { year: "numeric", month: "short", day: "numeric" });
 
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
@@ -46,40 +48,10 @@ export function formatDateParts(dateString?: string | null): {
   };
 }
 
-/** Date only, e.g. "Jul 16, 1969". */
-export function formatDateShort(dateString?: string | null): string {
-  if (!dateString) return "TBD";
-
-  try {
-    const date = new Date(dateString);
-
-    if (isNaN(date.getTime())) {
-      return "Invalid Date";
-    }
-
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return "Invalid Date";
-  }
-}
-
-export function formatCoordinates(
-  lat?: number | null,
-  lon?: number | null,
-): string {
-  if (lat === undefined || lat === null || lon === undefined || lon === null) {
-    return "Unknown";
-  }
-
+export function formatCoordinates(lat: number, lon: number): string {
   const latDir = lat >= 0 ? "N" : "S";
   const lonDir = lon >= 0 ? "E" : "W";
-  const degree = "°";
-
-  return `${Math.abs(lat).toFixed(4)}${degree} ${latDir}, ${Math.abs(lon).toFixed(4)}${degree} ${lonDir}`;
+  return `${Math.abs(lat).toFixed(4)}° ${latDir}, ${Math.abs(lon).toFixed(4)}° ${lonDir}`;
 }
 
 export function formatNumber(value: number): string {

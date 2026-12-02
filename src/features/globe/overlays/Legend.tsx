@@ -7,12 +7,6 @@ interface LegendProps {
   mode: GlobeMode;
 }
 
-interface Swatch {
-  label: string;
-  size: number;
-  fill: string | null;
-}
-
 /** Country fills are areas, not markers, so they share one swatch size. */
 const COUNTRY_SWATCH_SIZE = 14;
 
@@ -21,17 +15,16 @@ export function Legend({ mode }: LegendProps) {
   if (mode === "rockets") return null;
 
   const isAgencies = mode === "agencies";
-  const swatches: Swatch[] = isAgencies
+  const swatches: readonly {
+    label: string;
+    size: number;
+    fill: string | null;
+  }[] = isAgencies
     ? AGENCY_COUNTRY_TIERS.map((tier) => ({
-        label: tier.label,
+        ...tier,
         size: COUNTRY_SWATCH_SIZE,
-        fill: tier.fill,
       }))
-    : PAD_TIERS.map((tier) => ({
-        label: tier.label,
-        size: tier.size,
-        fill: tier.fill,
-      }));
+    : PAD_TIERS;
 
   return (
     <div
@@ -45,8 +38,8 @@ export function Legend({ mode }: LegendProps) {
           <span
             className="legend-swatch"
             style={{
-              width: `${swatch.size}px`,
-              height: `${swatch.size}px`,
+              width: swatch.size,
+              height: swatch.size,
               background: swatch.fill ?? "transparent",
               borderColor: swatch.fill ?? PALETTE.outlineUnfilled,
             }}

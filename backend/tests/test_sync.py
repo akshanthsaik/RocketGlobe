@@ -9,10 +9,10 @@ from app.core.time import normalize_utc
 from app.models import Agency, Launch, Pad, Rocket, SyncRun, SyncState
 from app.services.ll2 import LL2RateLimitError
 from app.services.sync.crawl import sync_agencies, sync_launches
-from app.services.sync.lock import acquire_sync_lock
 from app.services.sync.mappers import parse_ll2_date
 from app.services.sync.runner import sync_all
 from app.services.sync.runs import create_sync_run
+from app.services.sync.state import acquire_sync_lock
 
 
 def crawl(ll2, db, sync_fn=sync_launches):
@@ -192,7 +192,7 @@ def test_a_rate_limit_stops_the_run_and_keeps_the_bookmark(ll2, db):
 
 
 def test_a_held_lock_blocks_the_run(ll2, db):
-    acquire_sync_lock(db, "sync_all", "someone-else:pid:1")
+    acquire_sync_lock(db, "someone-else:pid:1")
 
     assert full_run(db).status == "blocked"
     assert ll2.requests == []

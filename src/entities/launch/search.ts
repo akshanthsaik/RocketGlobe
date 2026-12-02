@@ -1,6 +1,7 @@
 import type { Launch } from "../../api/types";
 import { formatDateShort } from "../../domain/format";
 import { splitLaunchName } from "../../domain/launches/name";
+import { launchRecords } from "../../domain/launches/records";
 import type { SearchContext, SearchFields } from "../registry";
 import { compact } from "../searchTerms";
 
@@ -16,12 +17,10 @@ function launchRank(net: string | null | undefined, nowMs: number): number {
 
 export function launchSearchFields(
   launch: Launch,
-  { padById, rocketById, agencyById, nowMs }: SearchContext,
+  context: SearchContext,
 ): SearchFields {
   const { vehicle, mission } = splitLaunchName(launch.name);
-  const pad = launch.pad_id ? padById.get(launch.pad_id) : undefined;
-  const rocket = launch.rocket_id ? rocketById.get(launch.rocket_id) : null;
-  const agency = launch.agency_id ? agencyById.get(launch.agency_id) : null;
+  const { pad, rocket, agency } = launchRecords(launch, context);
 
   return {
     title: mission,
@@ -40,6 +39,6 @@ export function launchSearchFields(
       agency?.abbrev,
       launch.orbit,
     ]),
-    rank: launchRank(launch.net, nowMs),
+    rank: launchRank(launch.net, context.nowMs),
   };
 }

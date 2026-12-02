@@ -6,20 +6,26 @@ import {
   makePad,
   makeRocket,
 } from "../../test/factories";
+import { resetStore, seedStore } from "../../test/store";
 import { LaunchCard } from "./LaunchCard";
 
 const net = new Date(2026, 7, 30, 14, 32).toISOString();
 
-const renderRow = (launch = makeLaunch()) =>
-  render(
+const renderRow = (launch = makeLaunch()) => {
+  resetStore();
+  seedStore({
+    rockets: [
+      makeRocket({ id: 1, name: "Falcon 9", full_name: "Falcon 9 Block 5" }),
+    ],
+    agencies: [makeAgency({ id: 2, name: "SpaceX", abbrev: "SpX" })],
+    pads: [makePad({ id: 3, name: "SLC-40" })],
+  });
+  return render(
     <LaunchCard
-      launch={launch}
-      rocket={makeRocket({ name: "Falcon 9", full_name: "Falcon 9 Block 5" })}
-      agency={makeAgency({ name: "SpaceX", abbrev: "SpX" })}
-      pad={makePad({ name: "SLC-40" })}
-      onClick={() => {}}
+      launch={{ ...launch, rocket_id: 1, agency_id: 2, pad_id: 3 }}
     />,
   );
+};
 
 describe("LaunchCard", () => {
   it("titles the row with the mission and names each record once", () => {

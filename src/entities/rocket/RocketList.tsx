@@ -3,13 +3,11 @@ import {
   EntityListView,
   type EntityListConfig,
 } from "../../features/sidebar/EntityListView";
-import { EntityRow } from "../../features/sidebar/EntityRow";
-import { StatusBadge } from "../../ui/StatusBadge";
+import { StatusMark } from "../../ui/StatusMark";
 
 const ROCKET_LIST: EntityListConfig<Rocket> = {
   kind: "rocket",
   select: (s) => s.rockets,
-  countKey: "rocket_id",
   noun: "rockets",
   placeholder: "Search rockets by name or family",
   searchText: (rocket) => [rocket.name, rocket.full_name],
@@ -27,20 +25,16 @@ const ROCKET_LIST: EntityListConfig<Rocket> = {
     { value: "launches", label: "By launches" },
     { value: "name", label: "By name" },
   ],
-  renderRow: ({ item: rocket, launchCount }, open) => (
-    <EntityRow
-      name={rocket.full_name || rocket.name}
-      badge={
-        <StatusBadge
-          active={rocket.is_active}
-          label={rocket.is_active ? "Active" : "Retired"}
-        />
-      }
-      sub={rocket.family}
-      launchCount={launchCount}
-      onOpen={open}
-    />
-  ),
+  row: (rocket) => ({
+    name: rocket.full_name || rocket.name,
+    badge: (
+      <StatusMark
+        tone={rocket.is_active ? "solid" : "outline"}
+        label={rocket.is_active ? "Active" : "Retired"}
+      />
+    ),
+    sub: rocket.family,
+  }),
 };
 
 export const RocketList = () => <EntityListView config={ROCKET_LIST} />;

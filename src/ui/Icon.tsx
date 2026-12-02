@@ -46,18 +46,11 @@ const COMPONENTS: Record<IconName, PhosphorIcon> = {
   search: MagnifyingGlass,
 };
 
-interface IconProps extends Omit<ComponentProps<PhosphorIcon>, "weight"> {
+interface IconProps extends ComponentProps<PhosphorIcon> {
   name: IconName;
-  size?: number;
-  weight?: ComponentProps<PhosphorIcon>["weight"];
 }
 
-export function Icon({
-  name,
-  size = 20,
-  weight = "regular",
-  ...rest
-}: IconProps) {
+export function Icon({ name, ...rest }: IconProps) {
   const Component = COMPONENTS[name];
-  return <Component size={size} weight={weight} {...rest} />;
+  return <Component {...rest} />;
 }

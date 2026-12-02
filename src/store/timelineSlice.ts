@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import type { Launch } from "../api/types";
 import { getTimelineLaunches } from "../domain/launches/history";
 import type { AppState } from "./index";
 
@@ -38,96 +39,82 @@ export const createTimelineSlice: StateCreator<
   [],
   [],
   TimelineSlice
-> = (set, get) => ({
-  timelineEnabled: false,
-  timelineDate: null,
-  isTimelinePlaying: false,
-  timelineSpeed: 1,
-  timelineRange: null,
-
-  setTimelineEnabled: (enabled) =>
+> = (set, get) => {
+  /** Moves the playhead onto `launch` and selects it; false when there is none. */
+  const stepTo = (launch: Launch | undefined) => {
+    if (!launch?.net) return false;
     set({
-      timelineEnabled: enabled,
-      ...(enabled ? { launchStage: "previous" as const } : {}),
-    }),
+      timelineDate: new Date(launch.net),
+      selection: { ...get().selection, launch },
+    });
+    return true;
+  };
 
-  setTimelineDate: (date) => set({ timelineDate: date }),
+  const launchAfter = (date: Date) =>
+    getTimelineLaunches(get().launches).find(
+      (launch) => launch.net && new Date(launch.net) > date,
+    );
 
-  playTimeline: () => {
-    const { timelineDate, timelineRange } = get();
-    if (!timelineDate && timelineRange) set({ timelineDate: timelineRange[0] });
-    set({ isTimelinePlaying: true });
+  return {
+    timelineEnabled: false,
+    timelineDate: null,
+    isTimelinePlaying: false,
+    timelineSpeed: 1,
+    timelineRange: null,
 
-    const step = () => {
-      const state = get();
-      if (!state.isTimelinePlaying) return;
+    setTimelineEnabled: (enabled) =>
+      set({
+        timelineEnabled: enabled,
+        ...(enabled ? { launchStage: "previous" as const } : {}),
+      }),
 
-      const current = state.timelineDate;
-      const launches = getTimelineLaunches(state.launches);
-      if (launches.length === 0 || !current) {
-        set({ isTimelinePlaying: false });
-        return;
+    setTimelineDate: (date) => set({ timelineDate: date }),
+
+    playTimeline: () => {
+      const { timelineDate, timelineRange } = get();
+      if (!timelineDate && timelineRange) {
+        set({ timelineDate: timelineRange[0] });
       }
+      set({ isTimelinePlaying: true });
 
-      const next = launches.find(
-        (launch) => launch.net && new Date(launch.net) > current,
+      const step = () => {
+        const { isTimelinePlaying, timelineDate, timelineSpeed } = get();
+        if (!isTimelinePlaying) return;
+        if (!timelineDate || !stepTo(launchAfter(timelineDate))) {
+          set({ isTimelinePlaying: false });
+          return;
+        }
+        playbackTimer = setTimeout(step, STEP_MS_AT_1X / timelineSpeed);
+      };
+
+      playbackTimer = setTimeout(step, START_DELAY_MS);
+    },
+
+    pauseTimeline: () => {
+      stopPlaybackTimer();
+      set({ isTimelinePlaying: false });
+    },
+
+    resetTimeline: () => {
+      stopPlaybackTimer();
+      const range = get().timelineRange;
+      set({ timelineDate: range ? range[0] : null, isTimelinePlaying: false });
+    },
+
+    setTimelineSpeed: (speed) => set({ timelineSpeed: speed }),
+
+    nextLaunch: () => {
+      const { timelineDate } = get();
+      if (timelineDate) stepTo(launchAfter(timelineDate));
+    },
+
+    prevLaunch: () => {
+      const { timelineDate, launches } = get();
+      if (!timelineDate) return;
+      const earlier = getTimelineLaunches(launches).filter(
+        (launch) => launch.net && new Date(launch.net) < timelineDate,
       );
-      if (!next?.net) {
-        set({ isTimelinePlaying: false });
-        return;
-      }
-
-      set({
-        timelineDate: new Date(next.net),
-        selection: { ...state.selection, launch: next },
-      });
-      playbackTimer = setTimeout(step, STEP_MS_AT_1X / state.timelineSpeed);
-    };
-
-    playbackTimer = setTimeout(step, START_DELAY_MS);
-  },
-
-  pauseTimeline: () => {
-    stopPlaybackTimer();
-    set({ isTimelinePlaying: false });
-  },
-
-  resetTimeline: () => {
-    stopPlaybackTimer();
-    const range = get().timelineRange;
-    set({ timelineDate: range ? range[0] : null, isTimelinePlaying: false });
-  },
-
-  setTimelineSpeed: (speed) => set({ timelineSpeed: speed }),
-
-  nextLaunch: () => {
-    const { timelineDate, launches, selection } = get();
-    if (!timelineDate) return;
-
-    const next = getTimelineLaunches(launches).find(
-      (launch) => launch.net && new Date(launch.net) > timelineDate,
-    );
-    if (next?.net) {
-      set({
-        timelineDate: new Date(next.net),
-        selection: { ...selection, launch: next },
-      });
-    }
-  },
-
-  prevLaunch: () => {
-    const { timelineDate, launches, selection } = get();
-    if (!timelineDate) return;
-
-    const earlier = getTimelineLaunches(launches).filter(
-      (launch) => launch.net && new Date(launch.net) < timelineDate,
-    );
-    const previous = earlier[earlier.length - 1];
-    if (previous?.net) {
-      set({
-        timelineDate: new Date(previous.net),
-        selection: { ...selection, launch: previous },
-      });
-    }
-  },
-});
+      stepTo(earlier.at(-1));
+    },
+  };
+};

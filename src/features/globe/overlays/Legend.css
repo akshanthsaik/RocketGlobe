@@ -1,6 +1,6 @@
 /* Bottom-left of the globe pane: the activity ramp on one line, unboxed.
    It stops short of the bottom-right pad inset so the two never overlap. */
-.globe-overlays .globe-legend {
+.globe-legend {
   position: absolute;
   left: var(--overlay-gutter);
   bottom: var(--overlay-gutter);
@@ -24,7 +24,6 @@
 .legend-swatch {
   flex: none;
   border: 2px solid transparent;
-  border-radius: 0;
 }
 
 .legend-label {
@@ -32,12 +31,4 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-2);
   white-space: nowrap;
-}
-
-@media (max-width: 767px) {
-  .globe-overlays .globe-legend {
-    left: var(--space-3);
-    bottom: var(--space-3);
-    max-width: calc(100% - var(--inset-width-mobile) - 3 * var(--space-3));
-  }
 }

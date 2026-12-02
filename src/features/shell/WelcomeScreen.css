@@ -26,23 +26,94 @@
   display: block;
   width: auto;
   height: 56px;
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.welcome-rule {
+  width: 28px;
+  height: 2px;
+  margin-bottom: var(--space-4);
+  background: var(--color-accent);
+}
+
+.welcome-kicker {
+  margin-bottom: var(--space-1-5);
+  font: var(--font-label);
+  color: var(--color-text-muted);
 }
 
 .welcome-title {
   margin-bottom: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: var(--rule-section);
   font-size: var(--type-display);
+  font-weight: var(--weight-extrabold);
   line-height: 1.1;
   letter-spacing: var(--tracking-tight);
   color: var(--color-text);
   text-wrap: balance;
 }
 
-.welcome-note {
-  margin-bottom: var(--space-8);
+/* Numbers first, labels under them; dt stays first in the markup. */
+.welcome-stats {
+  display: flex;
+  margin-bottom: var(--space-5);
+  animation: fade-in var(--transition-slow);
+}
+
+.welcome-stat {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  padding: var(--space-3) var(--space-4) 0 0;
+  border-top: var(--rule-section);
+}
+
+.welcome-stat + .welcome-stat {
+  padding-left: var(--space-4);
+  border-left: var(--rule-section);
+}
+
+.welcome-stat-value {
+  font-size: var(--type-display);
+  font-weight: var(--weight-extrabold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.1;
+  color: var(--color-text);
+}
+
+.welcome-stat-label {
+  font: var(--font-label);
+  color: var(--color-text-muted);
+}
+
+.welcome-intro {
+  margin-bottom: var(--space-6);
   font-size: var(--type-body);
+  line-height: 1.55;
+  color: var(--color-text-3);
+}
+
+.welcome-features {
+  margin-bottom: var(--space-8);
+  list-style: none;
+  border-top: var(--rule-section);
+}
+
+.welcome-feature {
+  padding: var(--space-3) 0;
+  border-bottom: var(--rule-row);
+}
+
+.welcome-feature-title {
+  margin-bottom: var(--space-1);
+  font-size: var(--type-row);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.welcome-feature-text {
+  font-size: var(--type-body);
+  line-height: 1.5;
   color: var(--color-text-muted);
 }
 
@@ -63,5 +134,9 @@
 @media (max-width: 640px) {
   .welcome-screen {
     padding: var(--space-5);
+  }
+
+  .welcome-stat-value {
+    font-size: var(--type-title);
   }
 }

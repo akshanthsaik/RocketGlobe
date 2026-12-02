@@ -37,6 +37,8 @@ export interface NavigationSlice {
   navigateTo: (kind: IndexedKind, id: number) => void;
   /** Select an entity for the globe inset without touching the sidebar stack. */
   focus: (kind: "pad" | "agency", id: number) => void;
+  /** Narrow the launch list to one pad, from a globe click; again clears it. */
+  showPadLaunches: (id: number) => void;
 }
 
 export const createNavigationSlice: StateCreator<
@@ -122,5 +124,13 @@ export const createNavigationSlice: StateCreator<
   focus: (kind, id) => {
     const item = get()[INDEX_FOR_KIND[kind]].get(id);
     if (item) set({ selection: { ...get().selection, [kind]: item } });
+  },
+
+  // Reset first: it clears the selection, which would drop the pad's inset.
+  showPadLaunches: (id) => {
+    get().resetSidebarView();
+    get().setFilter("pad", get().filters.pad === id ? null : id);
+    get().focus("pad", id);
+    set({ sidebarOpen: true });
   },
 });

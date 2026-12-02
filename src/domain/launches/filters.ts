@@ -10,6 +10,7 @@ import { launchesInStage, type LaunchStage } from "./stages";
 
 export interface LaunchFilters {
   country: string | null;
+  pad: number | null;
   agency: number | null;
   rocket: number | null;
   orbit: string | null;
@@ -21,6 +22,7 @@ export type LaunchFilterKey = keyof LaunchFilters;
 
 export const EMPTY_LAUNCH_FILTERS: LaunchFilters = {
   country: null,
+  pad: null,
   agency: null,
   rocket: null,
   orbit: null,
@@ -96,7 +98,7 @@ const distinctValues = (
 /** Records of one kind ranked by how many launches reference them. */
 function rankByLaunchCount<T extends { id: number; name: string }>(
   launches: Launch[],
-  key: "agency_id" | "rocket_id",
+  key: "agency_id" | "rocket_id" | "pad_id",
   records: T[],
   label: (record: T) => string,
 ): FilterOption[] {
@@ -131,6 +133,21 @@ export const LAUNCH_FILTERS: readonly LaunchFilterDef[] = [
         launch.pad_id ? padById.get(launch.pad_id)?.country_code : null,
       ).map((code) => ({ value: code, label: getCountryLabel(code) })),
     parse: parseString,
+  }),
+  // Also set by clicking a pad on the globe in launches mode.
+  defineFilter({
+    key: "pad",
+    label: "Pad",
+    anyLabel: "Any pad",
+    matches: (launch, value) => launch.pad_id === value,
+    options: (launches, { padById }) =>
+      rankByLaunchCount(
+        launches,
+        "pad_id",
+        [...padById.values()],
+        (p) => p.name,
+      ),
+    parse: parseId,
   }),
   defineFilter({
     key: "agency",

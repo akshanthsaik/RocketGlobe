@@ -45,7 +45,13 @@ export function Globe() {
   // The same query the sidebar list uses, so list and markers always agree.
   const query = useLaunchQuery();
   const { timelineEnabled, timelineDate } = query;
-  const activeLaunches = useMemo(() => getActiveLaunches(query), [query]);
+  // Markers ignore the pad filter, so after a pad click the others stay
+  // clickable; the list alone narrows to the chosen pad.
+  const activeLaunches = useMemo(
+    () =>
+      getActiveLaunches({ ...query, filters: { ...query.filters, pad: null } }),
+    [query],
+  );
   const chronological = useMemo(
     () => getActiveLaunchesChronological(query),
     [query],

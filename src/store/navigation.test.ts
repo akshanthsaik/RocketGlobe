@@ -151,3 +151,16 @@ describe("selection", () => {
     expect(selected()).toEqual([]);
   });
 });
+
+describe("showPadLaunches", () => {
+  it("narrows the launch list to the clicked pad, and a second click clears it", () => {
+    store().navigateTo("rocket", 70);
+    store().showPadLaunches(1);
+    expect(store().filters.pad).toBe(1);
+    expect(store().selection.pad?.id).toBe(1);
+    expect(stack()).toEqual(["launch-list"]);
+
+    store().showPadLaunches(1);
+    expect(store().filters.pad).toBeNull();
+  });
+});

@@ -123,7 +123,11 @@ export function useGlobeViewer(
         const hover = createHoverController(built, { pads, agencies });
         disposers.push(
           installPicking(built, hover, {
-            onPad: (id) => useAppStore.getState().focus("pad", id),
+            onPad: (id) => {
+              const state = useAppStore.getState();
+              if (state.globeMode === "launches") state.showPadLaunches(id);
+              else state.focus("pad", id);
+            },
             onAgency: (id) => useAppStore.getState().focus("agency", id),
           }),
         );

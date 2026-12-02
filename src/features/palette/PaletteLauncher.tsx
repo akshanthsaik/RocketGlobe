@@ -24,6 +24,17 @@ function isPaletteHotkey(event: KeyboardEvent): boolean {
   );
 }
 
+/**
+ * Only a rendered modal counts: Cesium keeps its hidden credits lightbox in
+ * the page with aria-modal="true" at all times. A display:none element has no
+ * client rects; a fixed-position one that is showing does.
+ */
+function isOtherModalOpen(): boolean {
+  return [...document.querySelectorAll('[aria-modal="true"]')].some(
+    (el) => !el.classList.contains("palette") && el.getClientRects().length > 0,
+  );
+}
+
 /** The header's search button and the Ctrl+K / ⌘K shortcut, both opening the palette. */
 export function PaletteLauncher() {
   const [isOpen, setIsOpen] = useState(false);
@@ -47,9 +58,9 @@ export function PaletteLauncher() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isPaletteHotkey(event)) return;
-      // Another modal (the update prompt) owns the keyboard; opening under it
-      // would put an invisible palette in charge of focus and Escape.
-      if (document.querySelector('[aria-modal="true"]:not(.palette)')) return;
+      // Another open modal (the update prompt) owns the keyboard; opening under
+      // it would put an invisible palette in charge of focus and Escape.
+      if (isOtherModalOpen()) return;
       event.preventDefault();
       setIsOpen((open) => !open);
     };

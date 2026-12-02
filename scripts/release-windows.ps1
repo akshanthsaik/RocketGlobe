@@ -1,7 +1,10 @@
 param(
     [string]$DatabaseUrl = "",
     [switch]$SkipTypeCheck,
-    [switch]$SkipBackendMigrate
+    [switch]$SkipBackendMigrate,
+    # A local test build: no signing key needed, no updater signature or
+    # latest.json. Never publish its installer: installs could not update.
+    [switch]$Unsigned
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,16 +59,13 @@ Require-Command "cargo"
 
 $releaseRepo = "akshanthsaik/RocketGlobe"
 $version = (Get-Content (Join-Path $repoRoot "package.json") -Raw | ConvertFrom-Json).version
-$tauriConfig = Get-Content (Join-Path $repoRoot "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json
 
-# Checked before the long build: without both, tauri build either fails at the
-# very end or ships an update that existing installs reject.
-Write-Step "Checking updater signing setup"
-if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
-    throw "TAURI_SIGNING_PRIVATE_KEY is not set. Set it to the updater private key (its contents or its path), and set TAURI_SIGNING_PRIVATE_KEY_PASSWORD too if the key has a password. See 'Auto-update' in docs/DEVELOPMENT.md."
-}
-if ($tauriConfig.plugins.updater.pubkey -eq "REPLACE_WITH_UPDATER_PUBLIC_KEY") {
-    throw "plugins.updater.pubkey in src-tauri/tauri.conf.json is still the placeholder. Paste the public key generated with 'bun tauri signer generate'. See 'Auto-update' in docs/DEVELOPMENT.md."
+# Checked before the long build, which would otherwise fail at the very end.
+if (-not $Unsigned) {
+    Write-Step "Checking updater signing setup"
+    if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+        throw "TAURI_SIGNING_PRIVATE_KEY is not set. Set it to the updater private key (its contents or its path), and set TAURI_SIGNING_PRIVATE_KEY_PASSWORD too if the key has a password. For a local test build without signing, pass -Unsigned. See 'Auto-update' in docs/DEVELOPMENT.md."
+    }
 }
 
 Write-Step "Writing backend env file"
@@ -144,12 +144,23 @@ Write-Step "Building backend executable"
 # the private key. NSIS only: one installer type means one update path, and an
 # MSI install updated by the NSIS installer would leave two copies behind.
 Write-Step "Building Tauri bundle"
-bun run tauri build --config src-tauri/tauri.release.conf.json
+if ($Unsigned) {
+    bun run tauri build
+} else {
+    bun run tauri build --config src-tauri/tauri.release.conf.json
+}
 Assert-LastExitCode "bun run tauri build"
 Pop-Location
 
 $bundleDir = Join-Path $repoRoot "src-tauri\target\release\bundle"
 $nsisDir = Join-Path $bundleDir "nsis"
+
+if ($Unsigned) {
+    Write-Step "Build complete (unsigned, for local testing only)"
+    Write-Host "Installer: $nsisDir" -ForegroundColor Green
+    Write-Host "Not for publishing: an unsigned install can never auto-update." -ForegroundColor Yellow
+    exit 0
+}
 
 Write-Step "Writing updater manifest"
 $installers = @(Get-ChildItem -Path $nsisDir -Filter "*_${version}_*-setup.exe")

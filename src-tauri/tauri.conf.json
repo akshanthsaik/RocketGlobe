@@ -46,7 +46,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_UPDATER_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM0QjYyOTMzMEM4OTMwQzEKUldUQk1Ja01NeW0yeEtsNm9oS2tYRWJEQlBhaUtmNHhOcDRBaTRveHVITzNTTDkvUzBYQkZLUGIK",
       "endpoints": [
         "https://github.com/akshanthsaik/RocketGlobe/releases/latest/download/latest.json"
       ],
